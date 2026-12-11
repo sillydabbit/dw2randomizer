@@ -853,7 +853,7 @@
 			this.Controls.Add(this.label1);
 			this.Controls.Add(this.txtFileName);
 			this.Name = "Form1";
-			this.Text = "Dragon Warrior 2 Randomizer 2.10.6a";
+			this.Text = "Dragon Warrior 2 Randomizer 2.11.0";
 			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_FormClosing);
 			this.Load += new System.EventHandler(this.Form1_Load);
 			this.tabAll.ResumeLayout(false);

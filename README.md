@@ -1,11 +1,13 @@
 # Dragon Warrior 2 Randomizer
 
-A randomizer for Dragon Warrior II (NES). This repo picks up where [gameboy9's original Dragon Warrior 2 Randomizer](https://github.com/gameboy9/DW2Randomizer) left off: same randomizer, same flags, same seeds, now maintained here.
+A randomizer for Dragon Warrior II (NES). This repo picks up where [gameboy9's original Dragon Warrior 2 Randomizer](https://github.com/gameboy9/DW2Randomizer) left off: same randomizer and same flags, now maintained here, with fixes and a few new options.
 
 - **Web app:** https://sillydabbit.github.io/dw2randomizer/
 - **Windows app:** download the exe from [Releases](https://github.com/sillydabbit/dw2randomizer/releases).
 
-Both need your own Dragon Warrior II (U) ROM. For the same ROM, seed and flags, they produce byte-identical ROMs, matching the community's 2.10.6a build, so checksums line up between racers.
+Both need your own Dragon Warrior II (U) ROM. For the same ROM, seed and flags, the web app and the Windows app produce byte-identical ROMs, so checksums line up between racers on the same version.
+
+Most seeds are unchanged from 2.10.6a. Large-map seeds are not: 2.11.0 keeps the starting landmasses clear and redoes maps that hung, overflowed or blocked the Moon Tower, so every large-map seed generates a different map. See the [release notes](https://github.com/sillydabbit/dw2randomizer/releases) for details.
 
 ## Features
 - Adjust enemy attributes to DW2 Remix values. **
@@ -21,6 +23,8 @@ Both need your own Dragon Warrior II (U) ROM. For the same ROM, seed and flags, 
 - Four Levels Of Randomization (with an option to not randomize at all)
 - Pick any seed from 0 to 2,147,483,647 (over 2 billion), so racers can play the same seed.
 - Super speedy battles!
+- Mysterious Hat options: choose how much the hat cuts spell MP costs in battle and, separately, outside battle (Off, 25%, 50% or 75%; the original game is 25% in battle and Off outside).
+- Menu wrap: pressing up on the top choice of a menu jumps to the bottom one, and down on the bottom jumps to the top.
 - Prologue automatically skipped.  The game now starts, albeit a bit awkwardly, with the soldier limping into Midenhall's Throne Room.
 - All party members are revived with full HP and, with all three characters, MP on a party wipe(AKA ColdAsACod), regardless of save location. (this normally takes effect at the Rhone Shrine)
 
