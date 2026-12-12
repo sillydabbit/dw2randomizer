@@ -376,6 +376,7 @@ namespace DW2Randomizer.Core
             if (!generateZoneMap(2000, false, islandSize * 32 / 256, r1)) return false;
             if (!generateZoneMap(0, false, islandSize * 175 / 256, r1)) return false;
             createBridges(r1);
+            openRhoneSeaLane();
             resetIslands();
 
             // We should mark islands and inaccessible land...
@@ -859,6 +860,47 @@ namespace DW2Randomizer.Core
                 }
 
             return true;
+        }
+
+        /// <summary>
+        /// Small map: keep a sea lane all the way around Rhone's mountain ring. The lane is one tile wide, and ships
+        /// can't move diagonally, so land in a neighbouring zone's corner tile cut it at Rhone's corners (about 91% of
+        /// small maps), and Rhone placed against the map edge had no lane on that side (about 25%). Clears those
+        /// tiles to sea before the islands are numbered. Draws no random numbers.
+        /// </summary>
+        private void openRhoneSeaLane()
+        {
+            int minX = 16, maxX = -1, minY = 16, maxY = -1;
+            for (int x = 0; x < 16; x++)
+                for (int y = 0; y < 16; y++)
+                    if (zone[x, y] / 1000 == 3)
+                    {
+                        minX = Math.Min(minX, x); maxX = Math.Max(maxX, x);
+                        minY = Math.Min(minY, y); maxY = Math.Max(maxY, y);
+                    }
+            if (maxX < 0) return;
+
+            // Rhone's tiles are x0..x1-1, y0..y1-1.
+            int x0 = minX * 8, x1 = (maxX + 1) * 8, y0 = minY * 8, y1 = (maxY + 1) * 8;
+            const int size = 128;
+
+            // Against the map edge: Rhone's outermost row or column becomes the lane.
+            if (y0 == 0) for (int x = x0; x < x1; x++) setSea(0, x);
+            if (y1 == size) for (int x = x0; x < x1; x++) setSea(size - 1, x);
+            if (x0 == 0) for (int y = y0; y < y1; y++) setSea(y, 0);
+            if (x1 == size) for (int y = y0; y < y1; y++) setSea(y, size - 1);
+
+            // The four tiles diagonally off Rhone's corners.
+            foreach (int cy in new[] { y0 - 1, y1 })
+                foreach (int cx in new[] { x0 - 1, x1 })
+                    if (cy >= 0 && cy < size && cx >= 0 && cx < size)
+                        setSea(cy, cx);
+        }
+
+        private void setSea(int y, int x)
+        {
+            map[y, x] = 0x04;
+            island[y, x] = -1;
         }
 
         private void markZoneSides()
