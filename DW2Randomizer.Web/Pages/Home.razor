@@ -210,6 +210,7 @@
                     <p>ROM HACKING COMPLETE!</p>
                     <p class="dim">@lastFile</p>
                     <p class="dim">CHECKSUM @lastChecksum</p>
+                    <p><button class="cmd" @onclick="CopyChecksum" title="Copies this ROM's checksum, to compare with other racers'.">@(checksumCopied ? "COPIED!" : "COPY CHECKSUM")</button></p>
                 }
             </div>
             @if (lastSummary != null)
@@ -267,7 +268,7 @@
     bool romIsVanilla;
     bool askNonVanilla, nonVanillaOk;   // a non-vanilla ROM is randomized only after the player says yes, as on the desktop
 
-    bool busy, copied;
+    bool busy, copied, checksumCopied;
     string? error, lastFile, lastChecksum;
     List<string>? lastSummary;   // what the last generated seed has; shown under COMMAND once there is one
     List<string> warnings = new();
@@ -549,6 +550,16 @@
         StateHasChanged();
         await Task.Delay(1500);
         copied = false;
+    }
+
+    async Task CopyChecksum()
+    {
+        if (lastChecksum == null) return;
+        await JS.InvokeVoidAsync("dw2r.copy", lastChecksum);
+        checksumCopied = true;
+        StateHasChanged();
+        await Task.Delay(1500);
+        checksumCopied = false;
     }
 
     async Task Generate()
