@@ -1520,12 +1520,19 @@ namespace DW2Randomizer.Core
                     }
                 }
 
+            // Fill enclosed lakes with land, except a lake that borders two or more landmasses: filling that one
+            // would join them on foot (or let you walk onto Rhone), so it stays water.
+            var keptLakes = new HashSet<int>();
             lastIsland = -1;
             for (int lnI = 0; lnI < 256; lnI++)
                 for (int lnJ = 0; lnJ < 256; lnJ++)
                 {
                     if (island[lnI, lnJ] != maxLake && island[lnI, lnJ] >= 256 && lastIsland != -1)
-                        lakePlot(island[lnI, lnJ], lnI, lnJ, true, lastIsland);
+                    {
+                        if (keptLakes.Contains(island[lnI, lnJ])) continue;
+                        if (lakeLandmasses(island[lnI, lnJ], lnI, lnJ) > 1) keptLakes.Add(island[lnI, lnJ]);
+                        else lakePlot(island[lnI, lnJ], lnI, lnJ, true, lastIsland);
+                    }
                     else if (island[lnI, lnJ] < 256)
                         lastIsland = island[lnI, lnJ];
                     //if (island[lnI, lnJ] == -1)
@@ -1547,6 +1554,12 @@ namespace DW2Randomizer.Core
                     //    lastIsland = island[lnI, lnJ];
                     //}
                 }
+
+            // The Dragon's Horn towers are placed in the water before the landmasses grow, so two landmasses can grow
+            // right up to the north tower and use it as a stepping stone. Start the map over if either tower
+            // touches more than one landmass.
+            if (landmassesAround(romData[0xa2f9], romData[0xa2f8]) > 1 || landmassesAround(romData[0xa2f6], romData[0xa2f5]) > 1)
+                return false;
 
             // Remove tiny gaps
             //for (int lnI = 3; lnI < (opt.SmallMap ? 128 : 256); lnI++)
@@ -1837,8 +1850,9 @@ namespace DW2Randomizer.Core
                 int y = r1.Next() % (opt.SmallMap ? 122 : 250);
                 if (validPlot(y, x, 1, 1, new int[] { maxLake }))
                 {
-                    // Confirm that the starting point is no more than 8 squares away from main land.
-                    if (validSeaPlot(y, x, maxLake))
+                    // Confirm that the starting point is no more than 8 squares away from main land,
+                    // and that the tree isn't a stepping stone between two landmasses.
+                    if (validSeaPlot(y, x, maxLake) && landmassesAround(y, x) <= 1)
                     {
                         map[y, x] = 0x03;
                         // Also need to update the ROM to indicate the World Tree location.
@@ -2278,6 +2292,48 @@ namespace DW2Randomizer.Core
                 }
 
             return true;
+        }
+
+        /// <summary>How many different landmasses (island numbers 0-5) border the lake that contains (y, x).</summary>
+        private int lakeLandmasses(int lakeNumber, int y, int x)
+        {
+            var landmasses = new HashSet<int>();
+            var seen = new bool[256 * 256];
+            var toVisit = new Queue<int>(); // y * 256 + x
+            toVisit.Enqueue(y * 256 + x);
+            seen[y * 256 + x] = true;
+            while (toVisit.Count != 0)
+            {
+                int cell = toVisit.Dequeue();
+                int cy = cell / 256, cx = cell % 256;
+                for (int dir = 0; dir < 4; dir++)
+                {
+                    int ny = (cy + (dir == 0 ? -1 : dir == 2 ? 1 : 0) + 256) % 256;
+                    int nx = (cx + (dir == 1 ? 1 : dir == 3 ? -1 : 0) + 256) % 256;
+                    int id = island[ny, nx];
+                    if (id == lakeNumber)
+                    {
+                        if (!seen[ny * 256 + nx]) { seen[ny * 256 + nx] = true; toVisit.Enqueue(ny * 256 + nx); }
+                    }
+                    else if (id >= 0 && id <= 5)
+                        landmasses.Add(id);
+                }
+            }
+            return landmasses.Count;
+        }
+
+        /// <summary>How many different landmasses (island numbers 0-5) are directly north, east, south or west of (y, x).</summary>
+        private int landmassesAround(int y, int x)
+        {
+            var landmasses = new HashSet<int>();
+            for (int dir = 0; dir < 4; dir++)
+            {
+                int ny = (y + (dir == 0 ? -1 : dir == 2 ? 1 : 0) + 256) % 256;
+                int nx = (x + (dir == 1 ? 1 : dir == 3 ? -1 : 0) + 256) % 256;
+                if (island[ny, nx] >= 0 && island[ny, nx] <= 5)
+                    landmasses.Add(island[ny, nx]);
+            }
+            return landmasses.Count;
         }
 
         private bool validSeaPlot(int y, int x, int maxLake, int steps = 8)
