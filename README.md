@@ -41,7 +41,7 @@ cd DW2Randomizer
 dotnet build -c Release
 ```
 
-The executable is written to `DW2Randomizer/bin/Release/net452/DW2Randomizer.exe`; ship it with `DW2Randomizer.Core.dll` from the same folder. The app still targets .NET Framework 4.5.2, so existing seeds and flags produce the same ROMs.
+The executable is written to `DW2Randomizer/bin/Release/net452/DW2Randomizer.exe`. It is a single file: the Windows app compiles the `DW2Randomizer.Core` source in directly, so there is no DLL to ship next to it. The app still targets .NET Framework 4.5.2, so existing seeds and flags produce the same ROMs.
 
 ### Web app
 ```
