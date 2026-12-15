@@ -35,7 +35,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DW2Randomizer.Core\DW2Randomizer.Core.csproj" />
+    <!-- The randomizer is compiled into the exe from DW2Randomizer.Core's source (the same files the web app uses),
+         so the Windows app ships as a single DW2Randomizer.exe with no DLL next to it. -->
+    <Compile Include="..\DW2Randomizer.Core\**\*.cs" Exclude="..\DW2Randomizer.Core\obj\**;..\DW2Randomizer.Core\bin\**" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
