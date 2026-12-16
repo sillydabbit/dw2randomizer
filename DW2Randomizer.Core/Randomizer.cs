@@ -1,4 +1,4 @@
-﻿// Ultimate note 1:  Map pointers = DDA5-DFA6, Actual map = DFA7-F907
+// Ultimate note 1:  Map pointers = DDA5-DFA6, Actual map = DFA7-F907
 // 0 = Special square
 // 00 = UL Castle
 // 01 = 1 Grass
@@ -1507,6 +1507,7 @@ namespace DW2Randomizer.Core
                             if (dir == 3)
                                 x = (x == 0 ? 255 : x - 1);
 
+                            bool newTile = map[y, x] == 0x04;
                             if (map[y, x] != 0x04) { lnJ--; mapTries++; }
                             else stuckSteps = 0;
                             // <= 0, not == 0: a new run can start at 0 tiles, and tiles-- then takes it below 0, where
@@ -1518,7 +1519,9 @@ namespace DW2Randomizer.Core
                                 while (terrain == 4 || terrain == 5)
                                     terrain = r1.Next() % 7 + 1;
                             }
-                            if (map[y, x] != 0x0a)
+                            // Paint only tiles this step grew. Repainting tiles the walk crosses again let whichever terrain was
+                            // active late in the walk paint over large parts of the landmass.
+                            if (map[y, x] != 0x0a && newTile)
                                 map[y, x] = (lnI <= 4 ? terrain : 0x05);
                                 //map[y, x] = (lnI == 0 ? 0x01 : lnI == 1 ? 0x06 : lnI == 2 ? 0x03 : lnI == 3 ? 0x02 : lnI == 4 ? 0x07 : 0x05);
                             tiles--;
