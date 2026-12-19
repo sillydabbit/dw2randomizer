@@ -7,7 +7,7 @@ A randomizer for Dragon Warrior II (NES). This repo picks up where [gameboy9's o
 
 Both need your own Dragon Warrior II (U) ROM. For the same ROM, seed and flags, the web app and the Windows app produce byte-identical ROMs, so checksums line up between racers on the same version.
 
-Seeds without a map flag are unchanged from 2.10.6a. Seeds with one are not: 2.11.0 keeps the large map's starting landmasses clear and redoes maps that hung, overflowed, blocked the Moon Tower or let you walk between landmasses, so every large-map seed generates a different map. Small maps keep their layout but always leave a sea lane around Rhone, so their checksums change too. See the [release notes](https://github.com/sillydabbit/dw2randomizer/releases) for details.
+Seeds without a map flag are unchanged from 2.10.6a. Seeds with one are not: 2.11.0 keeps the large map's starting landmasses clear and redoes maps that hung, overflowed, blocked the Moon Tower or let you walk between landmasses, so every large-map seed generates a different map. Most small maps keep their layout, but they now always leave a sea lane around Rhone, so their checksums change too; about 2% get a new map because something was covered. See the [release notes](https://github.com/sillydabbit/dw2randomizer/releases) for details.
 
 ## Features
 - Adjust enemy attributes to DW2 Remix values. **
