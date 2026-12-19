@@ -803,6 +803,9 @@ namespace DW2Randomizer.Core
                     monsterZones[mzY, mzX] += (64 * (r1.Next() % 4));
                 }
 
+            // Places and search spots can still be covered by something placed later. Start the map over if any was.
+            if (!placesIntact()) return false;
+
             // Now let's enter all of this into the ROM...
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
             // them (the corrupted hero sprite players saw on large maps). Start the map over instead.
@@ -2282,6 +2285,9 @@ namespace DW2Randomizer.Core
             foreach (int moonTile in moonTiles)
                 if (map[moonTile >> 16, (moonTile >> 8) & 0xff] != (moonTile & 0xff)) return false;
 
+            // Places and search spots can still be covered by something placed later. Start the map over if any was.
+            if (!placesIntact()) return false;
+
             // Now let's enter all of this into the ROM...
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
             // them (the corrupted hero sprite players saw on large maps). Start the map over instead.
@@ -2367,6 +2373,42 @@ namespace DW2Randomizer.Core
                 }
             }
             return landmasses.Count;
+        }
+
+        /// <summary>
+        /// True if every place (town, castle, shrine, cave, tower) and every world map search spot still has its own tile
+        /// on the finished map. Placement only checks some of the tiles it writes over, so a shrine could land on the Mirror
+        /// Of Ra spot, the treasures spot on the Rubiss Shrine, or a filled lake on a Dragon's Horn. Draws no random numbers.
+        /// </summary>
+        private bool placesIntact()
+        {
+            // World entrances, as the ROM address of each one's X (Y follows).
+            int[] castles = { 0xa28f, 0xa295, 0xa29b, 0xa2a1, 0xa2a4, 0xa2b3, 0xa2e9 };
+            int[] towns = { 0xa292, 0xa298, 0xa29e, 0xa2a7, 0xa2aa, 0xa2ad, 0xa2b0 };
+            int[] shrines = { 0xa2b9, 0xa2bc, 0xa2bf, 0xa2c2, 0xa2c5, 0xa2c8, 0xa2cb, 0xa2ce, 0xa2d1, 0xa2d4, 0xa2d7, 0xa2da };
+            int[] caves = { 0xa2dd, 0xa2e0, 0xa2e3, 0xa2ef, 0xa2fb, 0xa2fe, 0xa304, 0xa307, 0xa30a };
+            int[] towers = { 0xa2e6, 0xa2ec, 0xa2f2 };
+
+            if (castles.Any(a => !tileIs(a, 0x11)) || towns.Any(a => !tileIs(a, 0x0f)) || shrines.Any(a => !tileIs(a, 0x0b))
+                || caves.Any(a => !tileIs(a, 0x0c)) || towers.Any(a => !tileIs(a, 0x0a)))
+                return false;
+
+            // Search spots: 0x19f18 Mirror Of Ra, 0x19f1c treasures, 0x19f20 World Tree.
+            if (!tileIs(0x19f18, 0x08) || !tileIs(0x19f20, 0x03)) return false;
+
+            if (opt.SmallMap) // the spots are ringed off here, so the bridge to each one matters too
+                return tileIs(0x19f18, 0x09, 0, 1) && tileIs(0x19f1c, 0x03) && tileIs(0x19f1c, 0x0d, 1) && tileIs(0x19f20, 0x0d, -1);
+
+            // The large map also has the Midenhall island shrine and the Dragon's Horns. Its treasures spot is stored one
+            // tile below the shoal that marks it, and the Mirror Of Ra spot is entered from the south.
+            return tileIs(0xa2b6, 0x0b) && tileIs(0xa2f5, 0x0a) && tileIs(0xa2f8, 0x0a)
+                && tileIs(0x19f1c, 0x13, -1) && tileIs(0x19f18, 0x08, 1);
+        }
+
+        /// <summary>True if the map has this tile at the position stored at xAddress (X, then Y), moved by dy and dx.</summary>
+        private bool tileIs(int xAddress, int tile, int dy = 0, int dx = 0)
+        {
+            return map[(romData[xAddress + 1] + dy + 256) % 256, (romData[xAddress] + dx + 256) % 256] == tile;
         }
 
         /// <summary>How many different landmasses (island numbers 0-5) are directly north, east, south or west of (y, x).</summary>
