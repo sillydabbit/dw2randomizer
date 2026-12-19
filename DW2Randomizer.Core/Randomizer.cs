@@ -1,4 +1,4 @@
-﻿// Ultimate note 1:  Map pointers = DDA5-DFA6, Actual map = DFA7-F907
+// Ultimate note 1:  Map pointers = DDA5-DFA6, Actual map = DFA7-F907
 // 0 = Special square
 // 00 = UL Castle
 // 01 = 1 Grass
@@ -1507,16 +1507,21 @@ namespace DW2Randomizer.Core
                             if (dir == 3)
                                 x = (x == 0 ? 255 : x - 1);
 
+                            bool newTile = map[y, x] == 0x04;
                             if (map[y, x] != 0x04) { lnJ--; mapTries++; }
                             else stuckSteps = 0;
-                            if (tiles == 0)
+                            // <= 0, not == 0: a new run can start at 0 tiles, and tiles-- then takes it below 0, where
+                            // == 0 never fires again and the rest of the landmass is painted one terrain (often most of a continent).
+                            if (tiles <= 0)
                             {
                                 tiles = r1.Next() % 500;
                                 terrain = 4;
                                 while (terrain == 4 || terrain == 5)
                                     terrain = r1.Next() % 7 + 1;
                             }
-                            if (map[y, x] != 0x0a)
+                            // Paint only tiles this step grew. Repainting tiles the walk crosses again let whichever terrain was
+                            // active late in the walk paint over large parts of the landmass.
+                            if (map[y, x] != 0x0a && newTile)
                                 map[y, x] = (lnI <= 4 ? terrain : 0x05);
                                 //map[y, x] = (lnI == 0 ? 0x01 : lnI == 1 ? 0x06 : lnI == 2 ? 0x03 : lnI == 3 ? 0x02 : lnI == 4 ? 0x07 : 0x05);
                             tiles--;
@@ -2506,6 +2511,7 @@ namespace DW2Randomizer.Core
         {
             bool first = true;
             List<int> toPlot = new List<int>();
+            List<int> filled = new List<int>(); // tiles this fill turned into land, packed as y * 256 + x
             int plots = 1;
             //if (islandNumber >= 0) plots = 1;
             while (first || toPlot.Count != 0)
@@ -2519,7 +2525,10 @@ namespace DW2Randomizer.Core
                 } else
                 {
                     if (fill)
+                    {
                         map[y, x] = (islandNumber == 0 ? 0x01 : islandNumber == 1 ? 0x06 : islandNumber == 2 ? 0x03 : islandNumber == 3 ? 0x02 : islandNumber == 4 ? 0x07 : 0x05);
+                        filled.Add(y * 256 + x);
+                    }
                     first = false;
                 }
 
@@ -2535,7 +2544,10 @@ namespace DW2Randomizer.Core
                         plots++;
                         island[dirY, dirX] = (fill ? islandNumber : lakeNumber);
                         if (fill)
+                        {
                             map[dirY, dirX] = (islandNumber == 0 ? 0x01 : islandNumber == 1 ? 0x06 : islandNumber == 2 ? 0x03 : islandNumber == 3 ? 0x02 : islandNumber == 4 ? 0x07 : 0x05);
+                            filled.Add(dirY * 256 + dirX);
+                        }
 
                         if (dir != 0)
                         {
@@ -2547,7 +2559,51 @@ namespace DW2Randomizer.Core
                 }
             }
 
+            // Rhone (5) keeps its mountains. On the other landmasses, a filled lake takes the terrain of the land around
+            // it instead of one fixed terrain per landmass: landmass 4 is the biggest and has the most enclosed lakes,
+            // and filling them all with hills left whole continents mostly hills.
+            if (fill && islandNumber >= 0 && islandNumber <= 4)
+                fillFromShore(filled);
+
             return plots;
+        }
+
+        /// <summary>
+        /// Repaints the tiles of a filled lake, ring by ring from its shore inward: each tile copies the terrain of a
+        /// neighbouring land tile (grass, desert, trees, long grass or hills) painted before its ring. Tiles with no such
+        /// neighbour keep the fill terrain. Draws no random numbers and only changes terrain, so every placement on the
+        /// map stays where it was.
+        /// </summary>
+        private void fillFromShore(List<int> filled)
+        {
+            var pending = new HashSet<int>(filled);
+            int[] dy = { -1, 0, 1, 0 };
+            int[] dx = { 0, 1, 0, -1 };
+            while (pending.Count > 0)
+            {
+                var ring = new List<KeyValuePair<int, int>>();
+                foreach (int tile in filled)
+                {
+                    if (!pending.Contains(tile)) continue;
+                    int ty = tile / 256, tx = tile % 256;
+                    for (int dir = 0; dir < 4; dir++)
+                    {
+                        int ny = (ty + dy[dir] + 256) % 256, nx = (tx + dx[dir] + 256) % 256;
+                        int t = map[ny, nx];
+                        if (!pending.Contains(ny * 256 + nx) && (t == 0x01 || t == 0x02 || t == 0x03 || t == 0x06 || t == 0x07))
+                        {
+                            ring.Add(new KeyValuePair<int, int>(tile, t));
+                            break;
+                        }
+                    }
+                }
+                if (ring.Count == 0) break; // nothing left touches land: keep the fill terrain
+                foreach (var painted in ring)
+                {
+                    map[painted.Key / 256, painted.Key % 256] = painted.Value;
+                    pending.Remove(painted.Key);
+                }
+            }
         }
 
         private bool mapLegalStart(int y, int x, int size = 10, int islandNumber = -1)
