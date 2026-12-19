@@ -2288,6 +2288,10 @@ namespace DW2Randomizer.Core
             // Places and search spots can still be covered by something placed later. Start the map over if any was.
             if (!placesIntact()) return false;
 
+            // Something in the sea (a Dragon's Horn, the Sea Cave...) can still plug the mouth of the Moon Tower's channel or
+            // shut the ship into a pocket of water. Start the map over if the ship can't sail everywhere it has to.
+            if (!shipRoutesOpen()) return false;
+
             // Now let's enter all of this into the ROM...
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
             // them (the corrupted hero sprite players saw on large maps). Start the map over instead.
@@ -2403,6 +2407,40 @@ namespace DW2Randomizer.Core
             // tile below the shoal that marks it, and the Mirror Of Ra spot is entered from the south.
             return tileIs(0xa2b6, 0x0b) && tileIs(0xa2f5, 0x0a) && tileIs(0xa2f8, 0x0a)
                 && tileIs(0x19f1c, 0x13, -1) && tileIs(0x19f18, 0x08, 1);
+        }
+
+        /// <summary>
+        /// Large map: true if the ship can sail from the Moon Tower's channel to every place the game puts the ship. The
+        /// ship only moves north, east, south and west over water (0x04), and the world wraps. Draws no random numbers.
+        /// </summary>
+        private bool shipRoutesOpen()
+        {
+            // The first water tile east of the water gate, where the channel starts.
+            int start = romData[0x3e000] * 256 + romData[0x3e00a];
+            if (map[start / 256, start % 256] != 0x04) return false;
+
+            bool[] sailed = new bool[256 * 256];
+            Queue<int> toSail = new Queue<int>();
+            sailed[start] = true;
+            toSail.Enqueue(start);
+            while (toSail.Count > 0)
+            {
+                int tile = toSail.Dequeue();
+                int y = tile / 256, x = tile % 256;
+                int[] next = { (y + 255) % 256 * 256 + x, y * 256 + (x + 1) % 256, (y + 1) % 256 * 256 + x, y * 256 + (x + 255) % 256 };
+                foreach (int to in next)
+                    if (!sailed[to] && map[to / 256, to % 256] == 0x04)
+                    {
+                        sailed[to] = true;
+                        toSail.Enqueue(to);
+                    }
+            }
+
+            // Where the ship first appears, then where it waits at each of the 7 return points (X, then Y).
+            if (!sailed[romData[0x3d6bf] * 256 + romData[0x3d6be]]) return false;
+            for (int lnI = 0; lnI < 7; lnI++)
+                if (!sailed[romData[0x1bf85 + 2 * lnI] * 256 + romData[0x1bf84 + 2 * lnI]]) return false;
+            return true;
         }
 
         /// <summary>True if the map has this tile at the position stored at xAddress (X, then Y), moved by dy and dx.</summary>
