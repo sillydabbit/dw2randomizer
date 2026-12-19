@@ -1467,7 +1467,7 @@ namespace DW2Randomizer.Core
                     else if (lnI == 3) legal = false;
                     else if (mapLegalStart(startY, startX, (lnI == 5 ? 15 : 10)))
                     {
-                        map[startY, startX] = 0x01;
+                        map[startY, startX] = (lnI == 5 ? 0x05 : 0x01); // on Rhone's coast, grass would be a gap in the mountains
                         island[startY, startX] = lnI;
                         legal = true;
                         x = startX;
@@ -1663,6 +1663,8 @@ namespace DW2Randomizer.Core
 
             int tiles1 = 0;
             int terrain1 = 4;
+            int rhoneSeed = 0;
+            List<int> rhoneInside = new List<int>();
             // Make sure Hargon's Castle is blocked off by mountains
             for (int lnI = 0; lnI < (opt.SmallMap ? 128 : 256); lnI++)
                 for (int lnJ = 0; lnJ < (opt.SmallMap ? 128 : 256); lnJ++)
@@ -1681,18 +1683,21 @@ namespace DW2Randomizer.Core
                                 terrain1 = 4;
                                 while (terrain1 == 4)
                                     terrain1 = r1.Next() % 7 + 1;
+                                rhoneSeed = unchecked(rhoneSeed * 31 + tiles1 * 8 + terrain1);
                             }
-                            map[lnI, lnJ] = 0x07; // terrain1; // 0x07;
+                            map[lnI, lnJ] = 0x07; // paintRhone gives it its real terrain below
+                            rhoneInside.Add(lnI * 256 + lnJ);
                             tiles1--;
                             if (map[lowY, lnJ] == 0x04)
                             {
-                                map[lnI, lnJ] = 0x07; // terrain1; // 0x07;
                                 island[lnI, lnJ] = 5;
                                 tiles1--;
                             }
                         }
                     }
                 }
+
+            paintRhone(rhoneInside, rhoneSeed, lakeNumber);
 
             // Now to pursue map compression...
             bool mapBad = true;
@@ -1748,6 +1753,9 @@ namespace DW2Randomizer.Core
                                         if (island[lnI, lnJ - lnK] != currentIsland)
                                             compressOK = false;
                                         if (map[lnI, lnJ - lnK] > 7)
+                                            compressOK = false;
+                                        // Keep Rhone's mountains: a gap in the border would let a ship land there.
+                                        if (currentIsland == 5 && map[lnI, lnJ - lnK] == 0x05)
                                             compressOK = false;
                                     }
 
@@ -2166,7 +2174,8 @@ namespace DW2Randomizer.Core
                 int x = r1.Next() % (opt.SmallMap ? 125 : 253);
                 int y = r1.Next() % (opt.SmallMap ? 125 : 253);
 
-                if (validPlot(y, x, 1, 1, (lnI == 1 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses)))
+                if (validPlot(y, x, 1, 1, (lnI == 1 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses))
+                    && (lnI != 6 || openGround(y, x))) // the Rhone Shrine is hard to spot among hills, trees and mountains
                 {
                     map[y, x] = 0x0b;
 
@@ -2288,6 +2297,10 @@ namespace DW2Randomizer.Core
             // Places and search spots can still be covered by something placed later. Start the map over if any was.
             if (!placesIntact()) return false;
 
+            // Start the map over if a place blocks the only way between Rhone's cave, shrine and castle, or if there's a way
+            // onto Rhone other than the cave.
+            if (!rhoneConnected(maxLake)) return false;
+
             // Something in the sea (a Dragon's Horn, the Sea Cave...) can still plug the mouth of the Moon Tower's channel or
             // shut the ship into a pocket of water. Start the map over if the ship can't sail everywhere it has to.
             if (!shipRoutesOpen()) return false;
@@ -2296,6 +2309,7 @@ namespace DW2Randomizer.Core
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
             // them (the corrupted hero sprite players saw on large maps). Start the map over instead.
             if (MapDataStart + mapBytes() > MapDataEnd) return false;
+            setRhoneSnow();
             int lnPointer = MapDataStart;
 
             for (int lnI = 0; lnI <= 256; lnI++) // <---- There is a final pointer for lnI = 256, probably indicating the conclusion of the map.
@@ -2377,6 +2391,326 @@ namespace DW2Randomizer.Core
                 }
             }
             return landmasses.Count;
+        }
+
+        /// <summary>
+        /// Large map: lays out the land inside Rhone's mountain border in the spirit of the original map: mountain ridges with
+        /// valleys between them, a few small lakes, and patches of grass, desert, trees, long grass and hills. Every valley
+        /// of any size is joined to the others by a pass. Uses its own random numbers, so later random choices don't shift,
+        /// but the space it takes can make the compression below smooth the other landmasses a little more.
+        /// </summary>
+        /// <param name="inside">The tiles to fill, as y * 256 + x. All of them are land (0x07) when this is called.</param>
+        /// <param name="lakeNumber">An unused island number for the lakes, so nothing is placed in them.</param>
+        private void paintRhone(List<int> inside, int seed, int lakeNumber)
+        {
+            if (inside.Count == 0) return;
+            const int RidgePercent = 36;    // how much of the inside is mountains, before passes are cut and pockets filled
+            const int SmallestValley = 60;  // closed-off land smaller than this becomes a lake or mountains
+            const int TilesPerPatch = 80;
+            Random random = new Random(seed & 0x7fffffff);
+
+            // Ridges follow the middle heights of a smooth random surface, which makes long winding lines.
+            int[] heights = smoothNoise(random, 16, 32);
+            int[] detail = smoothNoise(random, 8, 16);
+            int[] fine = smoothNoise(random, 4, 8);
+            foreach (int tile in inside)
+                heights[tile] = heights[tile] * 4 + detail[tile] * 2 + fine[tile];
+            int[] sorted = inside.Select(tile => heights[tile]).OrderBy(height => height).ToArray();
+            int middle = sorted[sorted.Length / 2];
+            int[] steepness = inside.Select(tile => Math.Abs(heights[tile] - middle)).OrderBy(height => height).ToArray();
+            int ridge = steepness[steepness.Length * RidgePercent / 100];
+            foreach (int tile in inside)
+                if (Math.Abs(heights[tile] - middle) < ridge) map[tile / 256, tile % 256] = 0x05;
+
+            bool[] isInside = new bool[256 * 256];
+            foreach (int tile in inside) isInside[tile] = true;
+
+            // Fill in the small pockets.
+            foreach (List<int> valley in rhoneValleys(inside))
+                if (valley.Count < SmallestValley)
+                {
+                    // Lakes stay away from the border, so they don't look like part of the sea.
+                    bool lake = valley.Count >= 8 && valley.All(tile => tilesAround(tile).All(near => tilesAround(near).All(next => isInside[next])));
+                    foreach (int tile in valley)
+                    {
+                        map[tile / 256, tile % 256] = lake ? 0x04 : 0x05;
+                        if (lake) island[tile / 256, tile % 256] = lakeNumber;
+                    }
+                }
+
+            // Cut a pass from each valley to the nearest other one until they are all joined (or only border mountains are left
+            // between them). Each pass joins at least two valleys, so this ends.
+            for (List<List<int>> valleys = rhoneValleys(inside); valleys.Count > 1; valleys = rhoneValleys(inside))
+            {
+                bool cut = false;
+                foreach (List<int> valley in valleys.OrderBy(v => v.Count).ThenBy(v => v[0]))
+                    if (cutPass(valley, isInside)) { cut = true; break; }
+                if (!cut) break;
+            }
+
+            // Patches of terrain: each tile takes the terrain of the nearest of a set of random points. Moving the tile by a
+            // smooth random amount first makes the edges irregular. The patches are wider than they are tall, because the map
+            // is stored in rows and each change of terrain along a row takes a byte.
+            // As in the original Rhone, most of it is snow (grass in winter colors), trees and hills.
+            int[] terrains = { 0x01, 0x01, 0x01, 0x03, 0x03, 0x03, 0x07, 0x07, 0x02, 0x06 };
+            List<int> land = inside.Where(tile => map[tile / 256, tile % 256] == 0x07).ToList();
+            if (land.Count == 0) return;
+            int patches = Math.Max(terrains.Length, land.Count / TilesPerPatch);
+            int[] patchY = new int[patches], patchX = new int[patches], patchTerrain = new int[patches];
+            for (int lnI = 0; lnI < patches; lnI++)
+            {
+                // Shuffle before each round of ten, so the terrains stay in proportion.
+                if (lnI % terrains.Length == 0)
+                    for (int lnJ = terrains.Length - 1; lnJ > 0; lnJ--)
+                    {
+                        int swap = random.Next() % (lnJ + 1);
+                        int moved = terrains[lnJ];
+                        terrains[lnJ] = terrains[swap];
+                        terrains[swap] = moved;
+                    }
+                int tile = land[random.Next() % land.Count];
+                patchY[lnI] = tile / 256;
+                patchX[lnI] = tile % 256;
+                patchTerrain[lnI] = terrains[lnI % terrains.Length];
+            }
+
+            int[] moveX = smoothNoise(random, 4, 8), moveY = smoothNoise(random, 8, 8);
+            foreach (int tile in land)
+            {
+                int y = tile / 256 + moveY[tile] * 8 / 1024, x = tile % 256 + moveX[tile] * 14 / 1024;
+                int best = 0, bestDistance = int.MaxValue;
+                for (int lnI = 0; lnI < patches; lnI++)
+                {
+                    int distanceY = Math.Abs(y - patchY[lnI]) % 256;
+                    distanceY = Math.Min(distanceY, 256 - distanceY); // the world wraps
+                    int distanceX = Math.Abs(x - patchX[lnI]) % 256;
+                    distanceX = Math.Min(distanceX, 256 - distanceX);
+                    int distance = distanceX * distanceX + distanceY * distanceY * 3;
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        best = lnI;
+                    }
+                }
+                map[tile / 256, tile % 256] = patchTerrain[best];
+            }
+        }
+
+        /// <summary>
+        /// A smooth random surface over the whole world, 0 to 1023, indexed by y * 256 + x: random heights every cellHeight by
+        /// cellWidth tiles (both must divide 256) with the tiles between them blended. It wraps around the world's edges.
+        /// Whole numbers only, so every version of the randomizer gets the same map.
+        /// </summary>
+        private static int[] smoothNoise(Random random, int cellHeight, int cellWidth)
+        {
+            int rows = 256 / cellHeight, columns = 256 / cellWidth;
+            int[,] corners = new int[rows, columns];
+            for (int lnI = 0; lnI < rows; lnI++)
+                for (int lnJ = 0; lnJ < columns; lnJ++)
+                    corners[lnI, lnJ] = random.Next() % 1024;
+
+            int[] noise = new int[256 * 256];
+            for (int y = 0; y < 256; y++)
+                for (int x = 0; x < 256; x++)
+                {
+                    int row = y / cellHeight, column = x / cellWidth, down = y % cellHeight, across = x % cellWidth;
+                    int nextRow = (row + 1) % rows, nextColumn = (column + 1) % columns;
+                    // 3t^2 - 2t^3, scaled to 0-256, so the surface has no creases at the corners.
+                    down = down * down * (3 * cellHeight - 2 * down) * 256 / (cellHeight * cellHeight * cellHeight);
+                    across = across * across * (3 * cellWidth - 2 * across) * 256 / (cellWidth * cellWidth * cellWidth);
+                    int top = corners[row, column] * (256 - across) + corners[row, nextColumn] * across;
+                    int bottom = corners[nextRow, column] * (256 - across) + corners[nextRow, nextColumn] * across;
+                    noise[y * 256 + x] = (top * (256 - down) + bottom * down) / 65536;
+                }
+            return noise;
+        }
+
+        /// <summary>The tiles north, east, south and west of a tile (all as y * 256 + x). The world wraps.</summary>
+        private static int[] tilesAround(int tile)
+        {
+            int y = tile / 256, x = tile % 256;
+            return new int[] { (y + 255) % 256 * 256 + x, y * 256 + (x + 1) % 256, (y + 1) % 256 * 256 + x, y * 256 + (x + 255) % 256 };
+        }
+
+        /// <summary>The separate pieces of plain land (0x07) among these tiles.</summary>
+        private List<List<int>> rhoneValleys(List<int> inside)
+        {
+            List<List<int>> valleys = new List<List<int>>();
+            bool[] seen = new bool[256 * 256];
+            foreach (int first in inside)
+            {
+                if (seen[first] || map[first / 256, first % 256] != 0x07) continue;
+                List<int> valley = new List<int> { first };
+                seen[first] = true;
+                for (int lnI = 0; lnI < valley.Count; lnI++)
+                    foreach (int next in tilesAround(valley[lnI]))
+                        if (!seen[next] && island[next / 256, next % 256] == 5 && map[next / 256, next % 256] == 0x07)
+                        {
+                            seen[next] = true;
+                            valley.Add(next);
+                        }
+                valleys.Add(valley);
+            }
+            return valleys;
+        }
+
+        /// <summary>Cuts the shortest pass, about three tiles wide, through the ridges from a valley to any other one.</summary>
+        /// <returns>False if there is no way to another valley without leaving the inside of Rhone.</returns>
+        private bool cutPass(List<int> valley, bool[] isInside)
+        {
+            int[] cameFrom = new int[256 * 256];
+            Queue<int> toVisit = new Queue<int>();
+            foreach (int tile in valley)
+            {
+                cameFrom[tile] = -1;
+                toVisit.Enqueue(tile);
+            }
+            while (toVisit.Count > 0)
+            {
+                int tile = toVisit.Dequeue();
+                if (cameFrom[tile] != -1 && map[tile / 256, tile % 256] == 0x07) // another valley
+                {
+                    for (int at = cameFrom[tile] - 1; cameFrom[at] != -1; at = cameFrom[at] - 1)
+                    {
+                        map[at / 256, at % 256] = 0x07;
+                        foreach (int side in tilesAround(at))
+                            if (isInside[side] && map[side / 256, side % 256] == 0x05) map[side / 256, side % 256] = 0x07;
+                    }
+                    return true;
+                }
+                foreach (int next in tilesAround(tile))
+                    if (cameFrom[next] == 0 && isInside[next] && map[next / 256, next % 256] != 0x04)
+                    {
+                        cameFrom[next] = tile + 1;
+                        toVisit.Enqueue(next);
+                    }
+            }
+            return false;
+        }
+
+        /// <summary>True if (y, x) and the two tiles around it in every direction are all grass or desert.</summary>
+        private bool openGround(int y, int x)
+        {
+            for (int lnI = -2; lnI <= 2; lnI++)
+                for (int lnJ = -2; lnJ <= 2; lnJ++)
+                {
+                    int tile = map[(y + lnI + 256) % 256, (x + lnJ + 256) % 256];
+                    if (tile != 0x01 && tile != 0x02) return false;
+                }
+            return true;
+        }
+
+        /// <summary>
+        /// Large map: true if you can walk from the Cave to Rhone's exit to the Rhone Shrine and Hargon's Castle without going
+        /// through another place, and can't reach the sea or another landmass. Draws no random numbers.
+        /// </summary>
+        /// <param name="sea">The main sea's island number.</param>
+        private bool rhoneConnected(int sea)
+        {
+            int start = romData[0xa308] * 256 + romData[0xa307];
+            int shrine = romData[0xa2c9] * 256 + romData[0xa2c8], castle = romData[0xa2b4] * 256 + romData[0xa2b3];
+            bool[] seen = new bool[256 * 256];
+            Queue<int> toVisit = new Queue<int>();
+            seen[start] = true;
+            toVisit.Enqueue(start);
+            while (toVisit.Count > 0)
+                foreach (int next in tilesAround(toVisit.Dequeue()))
+                {
+                    if (seen[next]) continue;
+                    int tile = map[next / 256, next % 256], land = island[next / 256, next % 256];
+                    if (tile == 0x04 && land == sea || land >= 0 && land < 5) return false;
+                    bool walkable = tile >= 0x01 && tile <= 0x09 && tile != 0x04 && tile != 0x05 || tile == 0x0d;
+                    if (!walkable && next != shrine && next != castle) continue;
+                    seen[next] = true;
+                    if (walkable) toVisit.Enqueue(next);
+                }
+            return seen[shrine] && seen[castle];
+        }
+
+        // The world map's snow check, in the fixed bank (vanilla bytes) and where it sits in the file.
+        const int snowSite = 0x3e2a9;           // $E299: LDA $16 / CMP #$54 / BCC / CMP #$90 / BCS / LDA $17 / CMP #$91 / ...
+        static readonly byte[] snowOld = {
+            0xa5, 0x16, 0xc9, 0x54, 0x90, 0x12, 0xc9, 0x90, 0xb0, 0x0e, 0xa5, 0x17, 0xc9, 0x91, 0x90, 0x08,
+            0xc9, 0xba, 0xb0, 0x04, 0xa9, 0x68, 0x85, 0x27 };
+        const int snowRoutine = 0x1d410;        // bank 7 $9400
+        const int snowCells = 0x1d450;          // bank 7 $9440, 128 bytes
+        const int snowSlot = 0x1c01c;           // bank 7 pointer slot 6 ($E6)
+
+        /// <summary>
+        /// Large map: puts the winter colors on Rhone. The game uses them inside one fixed rectangle, where Rhone is in the
+        /// original map. The large map's Rhone is somewhere else, has an irregular shape and can wrap around the edge of the
+        /// world, so the check now far-calls (JSR $FE97 + selector $E6) a routine in bank 7's unused space that looks the
+        /// player's position up in a list of 8x8 cells, one bit each. Uses no randomness.
+        /// </summary>
+        private void setRhoneSnow()
+        {
+            bool matches = romData[snowSlot] == 0xff && romData[snowSlot + 1] == 0xff
+                || romData[snowSlot] == 0x00 && romData[snowSlot + 1] == 0x94;
+            for (int lnI = 0; lnI < snowOld.Length; lnI++) matches &= romData[snowSite + lnI] == snowOld[lnI];
+            if (!matches)
+            {
+                warnings.Add("The winter colors couldn't be moved to Rhone on this ROM.");
+                return;
+            }
+
+            byte[] code = {
+                0xa5, 0x16,             // $9400 LDA $16        X position
+                0x4a, 0x4a, 0x4a,       //       LSR x3
+                0x29, 0x07,             //       AND #$07
+                0xaa,                   //       TAX            X = bit in the byte
+                0xa5, 0x16,             //       LDA $16
+                0x2a, 0x2a, 0x2a,       //       ROL x3
+                0x29, 0x03,             //       AND #$03
+                0x85, 0xd6,             //       STA $D6        byte in the row (the far call reuses $D6 itself)
+                0xa5, 0x17,             //       LDA $17        Y position
+                0x4a,                   //       LSR
+                0x29, 0x7c,             //       AND #$7C       row of cells * 4
+                0x05, 0xd6,             //       ORA $D6
+                0xa8,                   //       TAY
+                0xb9, 0x40, 0x94,       //       LDA $9440,Y
+                0x4a,                   // $941B LSR            move the cell's bit into the carry
+                0xca,                   //       DEX
+                0x10, 0xfc,             //       BPL $941B
+                0xe8,                   //       INX            back to 0, as the original check leaves it
+                0x90, 0x04,             //       BCC +4
+                0xa9, 0x68,             //       LDA #$68       same as the original check
+                0x85, 0x27,             //       STA $27
+                0x60                    //       RTS
+            };
+            byte[] call = { 0x20, 0x97, 0xfe, 0xe6, 0x4c, 0xb1, 0xe2 }; // JSR $FE97 / .db $E6 / JMP $E2B1
+
+            byte[] cells = new byte[128];
+            for (int cellY = 0; cellY < 32; cellY++)
+                for (int cellX = 0; cellX < 32; cellX++)
+                    if (rhoneCell(cellY * 8, cellX * 8))
+                        cells[cellY * 4 + cellX / 8] |= (byte)(1 << (cellX % 8));
+
+            Array.Copy(code, 0, romData, snowRoutine, code.Length);
+            Array.Copy(cells, 0, romData, snowCells, cells.Length);
+            romData[snowSlot] = 0x00;
+            romData[snowSlot + 1] = 0x94;
+            for (int lnI = 0; lnI < snowOld.Length; lnI++)
+                romData[snowSite + lnI] = lnI < call.Length ? call[lnI] : (byte)0xea;
+        }
+
+        /// <summary>Whether the 8x8 cell of the large map at (top, left) is Rhone's: it holds a place in Rhone, or more of
+        /// Rhone's walkable land than anyone else's, or only Rhone's mountains.</summary>
+        private bool rhoneCell(int top, int left)
+        {
+            int rhone = 0, others = 0;
+            bool mountains = false, rhonePlace = false, otherPlace = false;
+            for (int y = top; y < top + 8; y++)
+                for (int x = left; x < left + 8; x++)
+                {
+                    bool mine = island[y, x] == 5;
+                    int tile = map[y, x];
+                    if (tile == 0x04) continue;
+                    if (tile == 0x05) { mountains |= mine; continue; }
+                    if (mine) rhone++; else others++;
+                    if (tile >= 0x0a && tile <= 0x12 && tile != 0x0d) { if (mine) rhonePlace = true; else otherPlace = true; }
+                }
+            if (rhonePlace != otherPlace) return rhonePlace;
+            return rhone > others || (rhone == 0 && others == 0 && mountains);
         }
 
         /// <summary>
