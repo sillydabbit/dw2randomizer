@@ -1700,6 +1700,8 @@ namespace DW2Randomizer.Core
             paintRhone(rhoneInside, rhoneSeed, lakeNumber);
 
             // Now to pursue map compression...
+            // Round off specks of terrain first, so the row-by-row pass below has less to do (it leaves thin stripes).
+            smoothTerrain();
             bool mapBad = true;
             int tilesToCompress = 1;
 
@@ -1768,10 +1770,30 @@ namespace DW2Randomizer.Core
                                         //if (map[lnI, lnJ] == 4) map[lnI, lnJ] = previousTerrain;
                                         //else
                                         //{
+                                        // Merge the short run into the terrain on its left or right, whichever the rows above
+                                        // and below agree with more, so neighbouring rows line up instead of forming stripes.
+                                        int fill = map[lnI, lnJ];
+                                        int runLength = Math.Min(sameTerrain + 1, tilesToCompress);
+                                        int leftJ = lnJ - runLength - 1;
+                                        if (leftJ >= 0 && lnI > 0 && lnI < 255)
+                                        {
+                                            int left = map[lnI, leftJ], right = map[lnI, lnJ];
+                                            if (left <= 7 && left != 0x04 && left != 0x05 && left != right && island[lnI, leftJ] == currentIsland)
+                                            {
+                                                int leftVotes = 0, rightVotes = 0;
+                                                for (int lnK = 1; lnK <= runLength; lnK++)
+                                                {
+                                                    int above = map[lnI - 1, lnJ - lnK], below = map[lnI + 1, lnJ - lnK];
+                                                    leftVotes += (above == left ? 1 : 0) + (below == left ? 1 : 0);
+                                                    rightVotes += (above == right ? 1 : 0) + (below == right ? 1 : 0);
+                                                }
+                                                if (leftVotes > rightVotes) fill = left;
+                                            }
+                                        }
                                         for (int lnK = 1; lnK <= tilesToCompress; lnK++)
                                         {
                                             if (lnJ - lnK < 0) break;
-                                            map[lnI, lnJ - lnK] = map[lnI, lnJ];
+                                            map[lnI, lnJ - lnK] = fill;
                                         }
                                         //}
                                     }
@@ -2608,6 +2630,39 @@ namespace DW2Randomizer.Core
                     if (tile != 0x01 && tile != 0x02) return false;
                 }
             return true;
+        }
+
+        /// <summary>
+        /// Large map, before the map is squeezed to fit: turns a land tile into the terrain most of its eight neighbours
+        /// share (five or more, on the same landmass), up to four passes or until the map fits. Only the five ordinary
+        /// land terrains (0x01, 0x02, 0x03, 0x06, 0x07) change, and only into each other, so water, mountains, swamps,
+        /// places and Rhone stay as they are. This rounds off specks that the row-by-row squeeze would otherwise smear into thin
+        /// horizontal stripes. Draws no random numbers.
+        /// </summary>
+        private void smoothTerrain()
+        {
+            bool soft(int t) => t == 0x01 || t == 0x02 || t == 0x03 || t == 0x06 || t == 0x07;
+            for (int pass = 0; pass < 4 && mapBytes() > 6350; pass++)
+            {
+                int[,] before = (int[,])map.Clone();
+                for (int y = 1; y < 255; y++)
+                    for (int x = 1; x < 255; x++)
+                    {
+                        int tile = before[y, x];
+                        if (!soft(tile) || island[y, x] == 5) continue;
+                        int[] count = new int[8];
+                        int best = -1, bestCount = 0;
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                if (dx == 0 && dy == 0) continue;
+                                int near = before[y + dy, x + dx];
+                                if (!soft(near) || island[y + dy, x + dx] != island[y, x]) continue;
+                                if (++count[near] > bestCount) { bestCount = count[near]; best = near; }
+                            }
+                        if (best >= 0 && best != tile && bestCount >= 5) map[y, x] = best;
+                    }
+            }
         }
 
         /// <summary>
