@@ -2171,6 +2171,16 @@ namespace DW2Randomizer.Core
             placementTries = 0;
             for (int lnI = 0; lnI < 12; lnI++)
             {
+                if (lnI == 0)
+                {
+                    // Leave out the Midenhall island shrine, as the small map does: its priest's hints don't fit a random
+                    // map. Its entrance goes off the map's places (they all sit below 253), so it can never share a tile
+                    // with another shrine.
+                    romData[0xa2b6] = 0xff;
+                    romData[0xa2b7] = 0xff;
+                    continue;
+                }
+
                 int x = r1.Next() % (opt.SmallMap ? 125 : 253);
                 int y = r1.Next() % (opt.SmallMap ? 125 : 253);
 
@@ -2737,9 +2747,9 @@ namespace DW2Randomizer.Core
             if (opt.SmallMap) // the spots are ringed off here, so the bridge to each one matters too
                 return tileIs(0x19f18, 0x09, 0, 1) && tileIs(0x19f1c, 0x03) && tileIs(0x19f1c, 0x0d, 1) && tileIs(0x19f20, 0x0d, -1);
 
-            // The large map also has the Midenhall island shrine and the Dragon's Horns. Its treasures spot is stored one
-            // tile below the shoal that marks it, and the Mirror Of Ra spot is entered from the south.
-            return tileIs(0xa2b6, 0x0b) && tileIs(0xa2f5, 0x0a) && tileIs(0xa2f8, 0x0a)
+            // The large map also has the Dragon's Horns. Its treasures spot is stored one tile below the shoal that
+            // marks it, and the Mirror Of Ra spot is entered from the south.
+            return tileIs(0xa2f5, 0x0a) && tileIs(0xa2f8, 0x0a)
                 && tileIs(0x19f1c, 0x13, -1) && tileIs(0x19f18, 0x08, 1);
         }
 
