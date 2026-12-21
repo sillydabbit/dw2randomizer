@@ -5301,7 +5301,8 @@ namespace DW2Randomizer.Core
         /// far-call (JSR $FE97 + selector $E4 or $E5) a routine in bank 7's unused space through bank 7's empty pointer
         /// slots 4 and 5, and redraw the cursor. The routines only set the row ($83), column ($82) and cursor
         /// position ($60B1/$60B0), and keep every vanilla special case: the message speed menu's row-2 limit, empty
-        /// slots in the battle spell and item lists (skipped), and the name entry grid (left unwrapped). In battle item
+        /// slots in the battle spell and item lists (skipped), and the name entry grid's bottom row (Up from the top row
+        /// lands where Down from row 5 would: G and H to BACK, I to K to END; Down from BACK or END goes to G or J). In battle item
         /// lists the arrow in the top border is part of the loop: Up on the arrow goes to the last item, Down on the last
         /// item goes to the arrow. Only Up and Down wrap; Left and Right are unchanged.
         /// Off (the default) changes nothing. Uses no randomness.
@@ -5329,9 +5330,8 @@ namespace DW2Randomizer.Core
                 0x4c, 0x43, 0x90,     // $900A          JMP UPDEC      no (row > 0 here): move up one row
                 0xa5, 0x83,           // $900D UPNL     LDA $83        row
                 0xd0, 0x32,           // $900F          BNE UPDEC
-                0xa5, 0x59,           // $9011          LDA $59        row 0: name grid keeps its vanilla stop
-                0xc9, 0x44,           // $9013          CMP #$44
-                0xf0, 0x37,           // $9015          BEQ UPRTS
+                0x4c, 0x11, 0x91,     // $9011          JMP UPGRID     row 0: the name grid needs its column mapped
+                0xea, 0xea, 0xea,     // $9014          (unused)
                 0x20, 0xb8, 0x90,     // $9017 UPLAST   JSR GAPMENU    wrap to the last row
                 0xf0, 0x06,           // $901A          BEQ UPGAP
                 0x20, 0xa7, 0x90,     // $901C          JSR MAXROW
@@ -5387,7 +5387,8 @@ namespace DW2Randomizer.Core
                 0x60,                 // $908D          RTS
                 0xa5, 0x59,           // $908E DNWRAP   LDA $59
                 0xc9, 0x44,           // $9090          CMP #$44
-                0xf0, 0x12,           // $9092          BEQ DNRTS      name grid keeps its vanilla stop
+                0xf0, 0x0d,           // $9092          BEQ DNTOP      name grid: to row 0 in the same column (BACK and END
+                                      //                               keep theirs, 6 and 9, which are G and J)
                 0x2c, 0xaa, 0x60,     // $9094          BIT $60AA
                 0x50, 0x08,           // $9097          BVC DNTOP
                 0xa9, 0x00,           // $9099          LDA #$00       battle items: to the arrow
@@ -5396,7 +5397,7 @@ namespace DW2Randomizer.Core
                 0x60,                 // $90A0          RTS
                 0xa9, 0x00,           // $90A1 DNTOP    LDA #$00
                 0x4c, 0xe2, 0x90,     // $90A3          JMP SETROW
-                0x60,                 // $90A6 DNRTS    RTS
+                0x60,                 // $90A6          (unused)
                 0xa5, 0x59,           // $90A7 MAXROW   LDA $59        last row: 2 for message speed, else ($60A3 - 3) / 2
                 0xc9, 0x45,           // $90A9          CMP #$45
                 0xd0, 0x03,           // $90AB          BNE MR1
@@ -5455,6 +5456,15 @@ namespace DW2Randomizer.Core
                 0xa9, 0x0d,           // $910B          LDA #$0D
                 0x8d, 0xb0, 0x60,     // $910D          STA $60B0
                 0x60,                 // $9110 GARTS    RTS
+                0xa5, 0x59,           // $9111 UPGRID   LDA $59        Up on row 0
+                0xc9, 0x44,           // $9113          CMP #$44
+                0xf0, 0x03,           // $9115          BEQ UPG1
+                0x4c, 0x17, 0x90,     // $9117          JMP UPLAST     not the name grid: wrap as usual
+                0xa9, 0x04,           // $911A UPG1     LDA #$04       name grid: map the column the way Down from row 4 does
+                0x85, 0x83,           // $911C          STA $83        (7 to BACK, 8-10 to END)
+                0x20, 0xed, 0x90,     // $911E          JSR GRIDADJ
+                0x20, 0xa7, 0x90,     // $9121          JSR MAXROW     then go to the bottom row
+                0x4c, 0xe2, 0x90,     // $9124          JMP SETROW
             };
             Array.Copy(code, 0, romData, menuWrapRoutine, code.Length);
             romData[menuWrapSlots] = 0x00;       // slot 4 = $9000 (Up)
