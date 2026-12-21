@@ -55,7 +55,7 @@ namespace DW2Randomizer
         private void Form1_Load(object sender, EventArgs e)
         {
             loading = true;
-            txtSeed.Text = (DateTime.Now.Ticks % 2147483647).ToString();
+            txtSeed.Text = randomSeed();
 
             try
             {
@@ -83,9 +83,17 @@ namespace DW2Randomizer
             }
         }
 
+        // Seeded from a GUID, not the clock, so seeds made close together aren't close in value.
+        static readonly Random seedPicker = new Random(Guid.NewGuid().GetHashCode());
+
+        private static string randomSeed()
+        {
+            return seedPicker.Next().ToString();
+        }
+
         private void btnNewSeed_Click(object sender, EventArgs e)
         {
-            txtSeed.Text = (DateTime.Now.Ticks % 2147483647).ToString();
+            txtSeed.Text = randomSeed();
         }
 
         private void btnRandomize_Click(object sender, EventArgs e)
