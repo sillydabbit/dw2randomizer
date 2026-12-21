@@ -2333,11 +2333,12 @@ namespace DW2Randomizer.Core
 
             // Start the map over if a place blocks the only way between Rhone's cave, shrine and castle, or if there's a way
             // onto Rhone other than the cave.
-            if (!rhoneConnected(maxLake)) return false;
+            bool[] sailed = shipWater();
+            if (!rhoneConnected(maxLake, sailed)) return false;
 
             // Something in the sea (a Dragon's Horn, the Sea Cave...) can still plug the mouth of the Moon Tower's channel or
             // shut the ship into a pocket of water. Start the map over if the ship can't sail everywhere it has to.
-            if (!shipRoutesOpen()) return false;
+            if (!shipRoutesOpen(sailed)) return false;
 
             // Now let's enter all of this into the ROM...
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
@@ -2734,7 +2735,9 @@ namespace DW2Randomizer.Core
         /// through another place, and can't reach the sea or another landmass. Draws no random numbers.
         /// </summary>
         /// <param name="sea">The main sea's island number.</param>
-        private bool rhoneConnected(int sea)
+        /// <param name="sailed">The water the ship can reach. The Moon Tower's channel can join a second sea, with its own
+        /// island number and no mountains along Rhone's coast, to the main one.</param>
+        private bool rhoneConnected(int sea, bool[] sailed)
         {
             int start = romData[0xa308] * 256 + romData[0xa307];
             int shrine = romData[0xa2c9] * 256 + romData[0xa2c8], castle = romData[0xa2b4] * 256 + romData[0xa2b3];
@@ -2747,7 +2750,7 @@ namespace DW2Randomizer.Core
                 {
                     if (seen[next]) continue;
                     int tile = map[next / 256, next % 256], land = island[next / 256, next % 256];
-                    if (tile == 0x04 && land == sea || land >= 0 && land < 5) return false;
+                    if (tile == 0x04 && (land == sea || sailed[next]) || land >= 0 && land < 5) return false;
                     bool walkable = tile >= 0x01 && tile <= 0x09 && tile != 0x04 && tile != 0x05 || tile == 0x0d;
                     if (!walkable && next != shrine && next != castle) continue;
                     seen[next] = true;
@@ -2873,16 +2876,16 @@ namespace DW2Randomizer.Core
         }
 
         /// <summary>
-        /// Large map: true if the ship can sail from the Moon Tower's channel to every place the game puts the ship. The
-        /// ship only moves north, east, south and west over water (0x04), and the world wraps. Draws no random numbers.
+        /// Large map: the water the ship can reach from the Moon Tower's channel, by tile (y * 256 + x). The ship only moves
+        /// north, east, south and west over water (0x04), and the world wraps. Draws no random numbers.
         /// </summary>
-        private bool shipRoutesOpen()
+        private bool[] shipWater()
         {
+            bool[] sailed = new bool[256 * 256];
             // The first water tile east of the water gate, where the channel starts.
             int start = romData[0x3e000] * 256 + romData[0x3e00a];
-            if (map[start / 256, start % 256] != 0x04) return false;
+            if (map[start / 256, start % 256] != 0x04) return sailed;
 
-            bool[] sailed = new bool[256 * 256];
             Queue<int> toSail = new Queue<int>();
             sailed[start] = true;
             toSail.Enqueue(start);
@@ -2899,6 +2902,15 @@ namespace DW2Randomizer.Core
                     }
             }
 
+            return sailed;
+        }
+
+        /// <summary>
+        /// Large map: true if the ship can sail from the Moon Tower's channel to every place the game puts the ship.
+        /// </summary>
+        /// <param name="sailed">The water the ship can reach, from <see cref="shipWater"/>.</param>
+        private bool shipRoutesOpen(bool[] sailed)
+        {
             // Where the ship first appears, then where it waits at each of the 7 return points (X, then Y).
             if (!sailed[romData[0x3d6bf] * 256 + romData[0x3d6be]]) return false;
             for (int lnI = 0; lnI < 7; lnI++)
