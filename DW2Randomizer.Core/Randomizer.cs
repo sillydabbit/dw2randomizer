@@ -2209,8 +2209,7 @@ namespace DW2Randomizer.Core
                 int x = r1.Next() % (opt.SmallMap ? 125 : 253);
                 int y = r1.Next() % (opt.SmallMap ? 125 : 253);
 
-                if (validPlot(y, x, 1, 1, (lnI == 1 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses))
-                    && (lnI != 6 || openGround(y, x))) // the Rhone Shrine is hard to spot among hills, trees and mountains
+                if (validPlot(y, x, 1, 1, (lnI == 1 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses)))
                 {
                     map[y, x] = 0x0b;
 
@@ -2222,7 +2221,8 @@ namespace DW2Randomizer.Core
                     if (lnI == 6)
                     {
                         romData[0xa27a + 15] = (byte)(x);
-                        if (map[y + 1, x] == 0x04)
+                        int below = map[y + 1, x];
+                        if (below == 0x00 || below == 0x04 || below == 0x05 || below >= 0x0a) // no ground below: return onto the shrine itself
                             romData[0xa27a + 16] = (byte)(y);
                         else
                             romData[0xa27a + 16] = (byte)(y + 1);
@@ -2622,18 +2622,6 @@ namespace DW2Randomizer.Core
                     }
             }
             return false;
-        }
-
-        /// <summary>True if (y, x) and the two tiles around it in every direction are all grass or desert.</summary>
-        private bool openGround(int y, int x)
-        {
-            for (int lnI = -2; lnI <= 2; lnI++)
-                for (int lnJ = -2; lnJ <= 2; lnJ++)
-                {
-                    int tile = map[(y + lnI + 256) % 256, (x + lnJ + 256) % 256];
-                    if (tile != 0x01 && tile != 0x02) return false;
-                }
-            return true;
         }
 
         /// <summary>
