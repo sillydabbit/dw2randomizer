@@ -1808,6 +1808,8 @@ namespace DW2Randomizer.Core
                 }
             }
 
+            trimStrips();
+
             // Moon Tower
 
             bool moonLegal = false;
@@ -2666,6 +2668,68 @@ namespace DW2Randomizer.Core
         }
 
         /// <summary>
+        /// Large map, after the map is squeezed to fit: removes the one-tall terrain strips the squeeze leaves. A strip is
+        /// tiles in a row that match neither the row above nor the row below; it takes the terrain those rows share most,
+        /// if that covers at least half of it. The first pass makes only the trims that save space (stray specks, mostly);
+        /// the others spend that space on strips of three tiles or more, longest first. The map never ends up larger than it
+        /// was, because the places and channels added later need the room. Changes the same five land terrains as
+        /// smoothTerrain (in Rhone too), and compares only tiles of the same landmass. Draws no random numbers.
+        /// </summary>
+        private void trimStrips()
+        {
+            int[] terrains = { 0x01, 0x02, 0x03, 0x06, 0x07 };
+            bool matches(int y, int x, int tile, int land) => map[y & 255, x] == tile && island[y & 255, x] == land;
+            bool alone(int y, int x) => Array.IndexOf(terrains, map[y, x]) >= 0
+                && !matches(y - 1, x, map[y, x], island[y, x]) && !matches(y + 1, x, map[y, x], island[y, x]);
+
+            int byteLimit = mapBytes();
+            int bytesUsed = byteLimit;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool changed = false;
+                List<int[]> strips = new List<int[]>(); // length, row, first column
+                for (int y = 0; y < 256; y++)
+                    for (int x = 0; x < 256; x++)
+                    {
+                        if (!alone(y, x)) continue;
+                        int first = x;
+                        while (x < 255 && map[y, x + 1] == map[y, first] && island[y, x + 1] == island[y, first] && alone(y, x + 1)) x++;
+                        if (pass == 0 || x - first + 1 >= 3) strips.Add(new int[] { x - first + 1, y, first });
+                    }
+
+                foreach (int[] strip in strips.OrderByDescending(s => s[0]).ThenBy(s => s[1]).ThenBy(s => s[2]))
+                {
+                    int y = strip[1], first = strip[2], end = first + strip[0];
+                    int tile = map[y, first], land = island[y, first];
+                    bool still = true; // false once an earlier trim has joined part of it to a neighbour
+                    for (int x = first; x < end; x++) still &= alone(y, x);
+                    if (!still) continue;
+
+                    int best = 0, bestCount = 0;
+                    foreach (int terrain in terrains)
+                    {
+                        int count = 0;
+                        for (int x = first; x < end; x++)
+                            if (matches(y - 1, x, terrain, land) || matches(y + 1, x, terrain, land)) count++;
+                        if (count > bestCount) { bestCount = count; best = terrain; }
+                    }
+                    if (bestCount * 2 < strip[0]) continue;
+
+                    int rowBefore = rowBytes(y);
+                    for (int x = first; x < end; x++) map[y, x] = best;
+                    int bytesAfter = bytesUsed - rowBefore + rowBytes(y);
+                    if (pass == 0 ? bytesAfter < bytesUsed : bytesAfter <= byteLimit)
+                    {
+                        bytesUsed = bytesAfter;
+                        changed = true;
+                    }
+                    else for (int x = first; x < end; x++) map[y, x] = tile;
+                }
+                if (pass > 0 && !changed) break;
+            }
+        }
+
+        /// <summary>
         /// Large map: true if you can walk from the Cave to Rhone's exit to the Rhone Shrine and Hargon's Castle without going
         /// through another place, and can't reach the sea or another landmass. Draws no random numbers.
         /// </summary>
@@ -3108,24 +3172,32 @@ namespace DW2Randomizer.Core
         {
             int bytesUsed = 0;
             for (int lnI = 0; lnI < 256; lnI++)
+                bytesUsed += rowBytes(lnI);
+            return bytesUsed;
+        }
+
+        /// <summary>
+        /// Bytes one row of the overworld map takes once compressed (see mapBytes).
+        /// </summary>
+        private int rowBytes(int lnI)
+        {
+            int bytesUsed = 0;
+            int lnJ = 0;
+            while (lnJ < 256)
             {
-                int lnJ = 0;
-                while (lnJ < 256)
+                if (map[lnI, lnJ] >= 1 && map[lnI, lnJ] <= 7)
                 {
-                    if (map[lnI, lnJ] >= 1 && map[lnI, lnJ] <= 7)
+                    int tileNumber = 0;
+                    int numberToMatch = map[lnI, lnJ];
+                    while (lnJ < 256 && tileNumber < 32 && map[lnI, lnJ] == numberToMatch)
                     {
-                        int tileNumber = 0;
-                        int numberToMatch = map[lnI, lnJ];
-                        while (lnJ < 256 && tileNumber < 32 && map[lnI, lnJ] == numberToMatch)
-                        {
-                            tileNumber++;
-                            lnJ++;
-                        }
-                    }
-                    else
+                        tileNumber++;
                         lnJ++;
-                    bytesUsed++;
+                    }
                 }
+                else
+                    lnJ++;
+                bytesUsed++;
             }
             return bytesUsed;
         }
