@@ -1934,7 +1934,7 @@ namespace DW2Randomizer.Core
                 {
                     // Confirm that the starting point is no more than 8 squares away from main land,
                     // and that the tree isn't a stepping stone between two landmasses.
-                    if (validSeaPlot(y, x, maxLake) && landmassesAround(y, x) <= 1)
+                    if (validSeaPlot(y, x, maxLake) && landmassesAround(y, x) <= 1 && !inSeaCave(y, x))
                     {
                         map[y, x] = 0x03;
                         // Also need to update the ROM to indicate the World Tree location.
@@ -1955,7 +1955,7 @@ namespace DW2Randomizer.Core
                 int rubissY = r1.Next() % (opt.SmallMap ? 128 : 256);
                 if (mapLegalStart(rubissY, rubissX, 4, 256))
                 {
-                    if (validSeaPlot(rubissY, rubissX, maxLake))
+                    if (validSeaPlot(rubissY, rubissX, maxLake) && !inSeaCave(rubissY, rubissX))
                     {
                         map[rubissY, rubissX] = 0x0b;
                         romData[0xa2d7] = (byte)rubissX;
@@ -1974,7 +1974,8 @@ namespace DW2Randomizer.Core
                 int treasuresY = r1.Next() % (opt.SmallMap ? 128 : 256);
                 if (mapLegalStart(treasuresY, treasuresX, 4, 256))
                 {
-                    if (validSeaPlot(treasuresY, treasuresX, maxLake))
+                    // The spot itself is one tile below the shoal that marks it, so keep both off the Sea Cave.
+                    if (validSeaPlot(treasuresY, treasuresX, maxLake) && !inSeaCave(treasuresY, treasuresX) && !inSeaCave(treasuresY + 1, treasuresX))
                     {
                         map[treasuresY, treasuresX] = 0x13;
                         // Also need to update the ROM to indicate the treasures spot.  (make sure it's vertical - 1!)
@@ -2922,6 +2923,15 @@ namespace DW2Randomizer.Core
         private bool tileIs(int xAddress, int tile, int dy = 0, int dx = 0)
         {
             return map[(romData[xAddress + 1] + dy + 256) % 256, (romData[xAddress] + dx + 256) % 256] == tile;
+        }
+
+        /// <summary>
+        /// Large map: true if (y, x) is in the 7x5 block of shoals and mountains around the Sea Cave, which stays shut until
+        /// the Moon Fragment is used. The block still counts as open sea in island[], so sea placements have to check it.
+        /// </summary>
+        private bool inSeaCave(int y, int x)
+        {
+            return Math.Abs(y - romData[0xa2e4]) <= 3 && Math.Abs(x - romData[0xa2e3]) <= 2; // the cave is in the middle
         }
 
         /// <summary>How many different landmasses (island numbers 0-5) are directly north, east, south or west of (y, x).</summary>
