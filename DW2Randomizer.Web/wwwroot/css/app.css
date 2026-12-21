@@ -48,7 +48,7 @@ html, body {
 .top h1 { margin: 0; font-weight: normal; line-height: 60px; font-size: 40px; display: flex; align-items: flex-start; gap: .125em; }  /* one font pixel */
 .top h1 .words { text-align: center; }  /* RANDOMIZER centered under DRAGON WARRIOR, the II beside them on the first line */
 .top .ver { color: var(--white); line-height: 0; }  /* no line box: the gap below is just the badge gap */
-.top .ver .romtext { font-size: 26px; }  /* a touch over 3x */
+.top .ver .romtext { font-size: 26px; position: relative; left: -.1875em; }  /* a touch over 3x, and 1.5 font pixels left to sit better over the heroes */
 
 /* Title colors from the box art: one gradient running down through both lines, DRAGON WARRIOR going from
    red to orange and RANDOMIZER from orange to gold, the II plain white. Each band is one font pixel row
@@ -81,7 +81,7 @@ html, body {
     .top h1 .romtext { font-size: 32px; }
     .top .ver .romtext { font-size: 18px; }
     .top .badge { gap: 4px; }
-    .heroes { --hs: 48px; }
+    .top .heroes { --hs: 48px; }  /* .top so it beats the default size further down */
 }
 @media (max-width: 640px) {
     .top { margin: 8px 0 20px; }
