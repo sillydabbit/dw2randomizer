@@ -234,6 +234,7 @@ namespace DW2Randomizer.Core
             setMenuWrap();
             skipPrologue();
             reviveAllCharsOnCOD();
+            boardOnlyVisibleShips();
             result.ChecksumRom = (byte[])romData.Clone();
             renamePrincePrincess();
             if (opt.AllDogs)
@@ -4983,6 +4984,20 @@ namespace DW2Randomizer.Core
             // ALL ROM hacks will skip the prologue.
             for (int lnI = 0; lnI < 12; lnI++)
                 romData[0x1c1a5 + lnI] = 0xea;
+        }
+
+        private void boardOnlyVisibleShips()
+        {
+            // Lianport's and Beran's 17th character is loaded into the ship's slot ($05D4), and its position stays there
+            // after leaving town.  Vanilla has ocean on those two overworld tiles; a random map can have land, where stepping
+            // on one boarded an invisible ship.  Only board if the slot has a sprite ($05D9 isn't 0xff).  This takes the place
+            // of the map check, which isn't needed: every map load clears the slot unless it puts something there.
+            byte[] shipCheck = { 0xad, 0xd9, 0x05, // LDA $05D9
+                                 0xc9, 0xff, // CMP #$FF
+                                 0xf0, 0x39, // BEQ $D4B1 (no boarding)
+                                 0xea, 0xea, 0xea };
+            for (int lnI = 0; lnI < shipCheck.Length; lnI++)
+                romData[0x3d481 + lnI] = shipCheck[lnI];
         }
 
         private void reviveAllCharsOnCOD()
