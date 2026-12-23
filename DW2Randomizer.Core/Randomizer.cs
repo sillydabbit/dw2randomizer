@@ -566,22 +566,8 @@ namespace DW2Randomizer.Core
                         romData[byteToUse + 0x7e] = (byte)(x);
                         romData[byteToUse + 1 + 0x7e] = (byte)(y + 1);
                     }
-                    if (lnI == 3)
-                    {
-                        // Replace Tantegel music with the zone surrounding Tantegel.
-                        romData[0x3e356] = (byte)((x / 8) * 8);
-                        romData[0x3e35a] = (byte)(((x / 8) + 1) * 8);
-                        romData[0x3e360] = (byte)((y / 8) * 8);
-                        romData[0x3e364] = (byte)(((y / 8) + 1) * 8);
-                    }
-                    //if (lnI == 6)
-                    //{
-                    //    romData[0xa301] = (byte)(x);
-                    //    romData[0xa302] = (byte)(y + 1);
-                    //    romData[0xfd95] = 0x80;
-                    //    romData[0xfd96] = 0x0d;
-                    //    romData[0xfd97] = 0x18;
-                    //}
+                    if (lnI == 3) setTantegelMusic(x, y);
+                    if (lnI == 6) setHargonExit(x, y);
 
                     // Return points
                     if (lnI == 0 || lnI == 1 || lnI == 3 || lnI == 4)
@@ -1399,6 +1385,26 @@ namespace DW2Randomizer.Core
             return false;
         }
 
+        /// <summary>Tantegel's overworld music plays inside a fixed box: X from the first byte up to the second, then Y. Puts it
+        /// around Tantegel, 8 tiles out from the castle on every side (4 on the small map, where towns are closer together), cut
+        /// off at the edges of the map.</summary>
+        private void setTantegelMusic(int x, int y)
+        {
+            int reach = opt.SmallMap ? 4 : 8;
+            romData[0x3e356] = (byte)Math.Max(x - reach, 0);
+            romData[0x3e35a] = (byte)Math.Min(x + 2 + reach, 255);
+            romData[0x3e360] = (byte)Math.Max(y - reach, 0);
+            romData[0x3e364] = (byte)Math.Min(y + 2 + reach, 255);
+        }
+
+        /// <summary>Hargon's Castle has a second entrance record, for the castle once its disguise is gone (map 0x16). It has to
+        /// match the first one, or leaving that castle puts the party at the original map's spot.</summary>
+        private void setHargonExit(int x, int y)
+        {
+            romData[0xa301] = (byte)(x + 1);
+            romData[0xa302] = (byte)(y + 1);
+        }
+
         // Large map: places that aren't tied to a landmass go on the later continents (2-4), never on Midenhall's (0)
         // or Hamlin's (1), the same way the small map keeps its starting zones clear.
         static readonly int[] LaterLandmasses = { 2, 3, 4 };
@@ -2117,11 +2123,8 @@ namespace DW2Randomizer.Core
                         romData[byteToUse + 0x7e] = (byte)(x);
                         romData[byteToUse + 1 + 0x7e] = (byte)(y + 1);
                     }
-                    //if (lnI == 6)
-                    //{
-                    //    romData[0xa331] = (byte)(x);
-                    //    romData[0xa332] = (byte)(y + 1);
-                    //}
+                    if (lnI == 3) setTantegelMusic(x, y);
+                    if (lnI == 6) setHargonExit(x, y);
 
                     // Return points
                     if (lnI == 0 || lnI == 1 || lnI == 3 || lnI == 4)
