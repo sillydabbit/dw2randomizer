@@ -237,6 +237,7 @@ namespace DW2Randomizer.Core
             boardOnlyVisibleShips();
             setLandMonsters();
             setRhoneSnow();
+            setShorelines();
             result.ChecksumRom = (byte[])romData.Clone();
             renamePrincePrincess();
             if (opt.AllDogs)
@@ -1405,6 +1406,9 @@ namespace DW2Randomizer.Core
         // or Hamlin's (1), the same way the small map keeps its starting zones clear.
         static readonly int[] LaterLandmasses = { 2, 3, 4 };
 
+        // Large map: how many tiles of channel were dug from the Moon Tower's water gate to the sea.
+        private int moonChannel;
+
         private bool randomizeMapv2(Random r1)
         {
             int placementTries = 0;
@@ -1878,6 +1882,7 @@ namespace DW2Randomizer.Core
                         riverX = (riverX == 256 ? 0 : riverX);
                     }
 
+                    moonChannel = moonTiles.Count;
                     for (int lnJ = 1; lnJ <= 5; lnJ++)
                         for (int lnK = 1; lnK <= 8; lnK++)
                             if (lnK <= 5 || lnJ <= 3)
@@ -4142,6 +4147,150 @@ namespace DW2Randomizer.Core
             Array.Copy(cells, 0, romData, landCells, cells.Length);
             romData[landSlot] = 0x00;
             romData[landSlot + 1] = 0x95;
+        }
+
+        /// <summary>
+        /// Randomized maps: draw a shoreline wherever water meets land.  The game only has shore tiles for land on one side or
+        /// on two sides that meet in a corner, and draws anything narrower as plain water.  That suits the original map's
+        /// rivers, but random coasts are full of one-tile inlets.  The new tiles are put together from the same pictures and
+        /// marked as water like the rest, so ships sail over them all the same.
+        /// The large map's Moon Tower keeps its plain water: the ring around it, the water gate and the channel to the sea.
+        /// Uses no randomness.
+        /// </summary>
+        private void setShorelines()
+        {
+            if (!opt.Map) return;
+
+            // The Moon Tower's water.  The small map's tower has none, and a length of 0 never matches.
+            int ringX = 0, ringY = 0, ringSize = 0, channelX = 0, channelY = 0, channelLength = 0;
+            if (!opt.SmallMap)
+            {
+                ringX = (romData[0xa2f2] + 254) % 256;
+                ringY = (romData[0xa2f3] + 254) % 256;
+                ringSize = 5;
+                channelX = romData[0x3e00a];
+                channelY = romData[0x3e000];
+                // Up to the last tile with land above and below; from there on it is the sea's shore.
+                for (int lnI = 0; lnI < moonChannel && lnI < 255; lnI++)
+                {
+                    int x = (channelX + lnI) % 256;
+                    if (map[(channelY + 255) % 256, x] != 0x04 && map[(channelY + 1) % 256, x] != 0x04)
+                        channelLength = lnI + 1;
+                }
+            }
+
+            const int pickSite = 0x3e069;       // $E059: picks the shore tile once $D4 has the sides with land
+            const int tableSite = 0x3e09c;      // $E08C: shore tile by sides with land (1 = N, 2 = E, 4 = S, 8 = W)
+            const int freedSite = 0x3e0ac;      // $E09C: tables that only the old picking code used
+            const int entrySite = 0x3df5a;      // $DF4A: finds a tile's entry in the tile set
+            const int entrySite2 = 0x3fa06;     // $F9F6: the same thing again, for redrawing behind a closed window
+            const int copySite = 0x3e976;       // $E966: right after a map's tile set is copied to $6E00
+            const int copyRoutine = 0xbf45;     // bank 2 $BF35, unused space
+            const int tileSite = 0xbfb0;        // bank 2 $BFA0, unused space: tiles $20-$26
+
+            byte[] pickOld = {
+                0xa4, 0xd4, 0xb9, 0x8c, 0xe0, 0x85, 0xd4, 0x30, 0x23, 0xc9, 0x15, 0xb0, 0x21, 0xa8, 0xb9, 0x9c, 0xe0, 0x18, 0x65, 0x12, 0x85, 0x0c,
+                0xb9, 0xa4, 0xe0, 0x18, 0x65, 0x13, 0x85, 0x0e, 0x20, 0xc0, 0xe0, 0xc9, 0x04, 0xd0, 0x07, 0xa4, 0xd4, 0xb9, 0xac, 0xe0, 0xd0, 0x02 };
+            byte[] pickNew = {
+                0xa4, 0xd4,                 // $E059 LDY $D4
+                0xa5, 0x13,                 //       LDA $13
+                0x38,                       //       SEC
+                0xe9, (byte)channelY,       //       SBC #channel row
+                0xd0, 0x10,                 //       BNE $E072
+                0xa5, 0x12,                 //       LDA $12
+                0x38,                       //       SEC
+                0xe9, (byte)channelX,       //       SBC #channel start
+                0xc9, (byte)channelLength,  //       CMP #channel length
+                0xb0, 0x07,                 //       BCS $E072
+                0x98,                       //       TYA
+                0x29, 0x05,                 //       AND #$05
+                0xc9, 0x05,                 //       CMP #$05   ; land N and S, so not in a lake on the way
+                0xf0, 0x13,                 //       BEQ $E085  ; plain water
+                0xa5, 0x13,                 // $E072 LDA $13
+                0x38,                       //       SEC
+                0xe9, (byte)ringY,          //       SBC #ring top
+                0xc9, (byte)ringSize,       //       CMP #ring size
+                0xb0, 0x33,                 //       BCS $E0AE
+                0xa5, 0x12,                 //       LDA $12
+                0x38,                       //       SEC
+                0xe9, (byte)ringX,          //       SBC #ring left
+                0xc9, (byte)ringSize,       //       CMP #ring size
+                0xb0, 0x2a,                 //       BCS $E0AE
+                0xea };                     //       NOP        ; $E085: plain water
+            byte[] tableOld = { 0xff, 0x04, 0x05, 0x00, 0x06, 0xff, 0x01, 0xff, 0x07, 0x02, 0xff, 0xff, 0x03, 0xff, 0xff, 0xff };
+            byte[] tableNew = { 0x04, 0x15, 0x18, 0x16, 0x1a, 0x20, 0x1b, 0x22, 0x17, 0x14, 0x21, 0x23, 0x19, 0x24, 0x25, 0x26 };
+            byte[] freedOld = {
+                0xff, 0xff, 0x01, 0x01, 0x01, 0xff, 0xff, 0x01, 0x01, 0xff, 0x01, 0xff, 0x01, 0x01, 0xff, 0xff,
+                0x16, 0x1b, 0x14, 0x19, 0x15, 0x18, 0x1a, 0x17 };
+            byte[] freedNew = {
+                0xa5, 0x1f,                 // $E09C LDA $1F    ; the kind of map, 0 = world
+                0x0a,                       //       ASL
+                0xa8,                       //       TAY
+                0xd0, 0x06,                 //       BNE $E0A8
+                0xa5, 0x0c,                 //       LDA $0C    ; the tile
+                0xc9, 0x20,                 //       CMP #$20
+                0xb0, 0x03,                 //       BCS $E0AB
+                0x4c, 0x4e, 0xdf,           // $E0A8 JMP $DF4E  ; back to the original code
+                0x4c, 0xf9, 0xf9,           // $E0AB JMP $F9F9
+                0xb9, 0x8c, 0xe0,           // $E0AE LDA $E08C,Y
+                0xd0, 0xd4 };               //       BNE $E087  ; always
+            byte[] entryOld = { 0xa5, 0x1f, 0x0a, 0xa8, 0xa5, 0x0c, 0x0a, 0x0a, 0x65, 0x0c, 0x79, 0xbd, 0xde };
+            byte[] entryNew = { 0x4c, 0x9c, 0xe0 }; // JMP $E09C
+            byte[] entry2Old = { 0xa5, 0x1f, 0x0a, 0xa8, 0xa5, 0x0c, 0x0a, 0x0a, 0x65, 0x0c, 0x79, 0x3f, 0xf9 };
+            byte[] entry2New = {
+                0x4c, 0x4a, 0xdf,           // $F9F6 JMP $DF4A  ; does the same
+                0x0a, 0x0a,                 // $F9F9 ASL x2     ; five bytes per tile, so tile $20 is at $BFA0
+                0x65, 0x0c,                 //       ADC $0C
+                0x85, 0x10,                 //       STA $10
+                0xa9, 0xbf,                 //       LDA #$BF
+                0x85, 0x11,                 //       STA $11
+                0x60 };                     //       RTS
+            byte[] copyOld = { 0x20, 0x6d, 0xeb };
+            byte[] copyNew = { 0x20, 0x35, 0xbf }; // JSR $BF35
+            byte[] copyCode = {
+                0xa5, 0x1f,                 // $BF35 LDA $1F
+                0xd0, 0x0d,                 //       BNE $BF46
+                0xa0, 0x22,                 //       LDY #34
+                0xb9, 0xa0, 0xbf,           // $BF3B LDA $BFA0,Y
+                0x99, 0xa0, 0x6e,           //       STA $6EA0,Y
+                0x88,                       //       DEY
+                0x10, 0xf7,                 //       BPL $BF3B
+                0xa0, 0x00,                 //       LDY #0
+                0x4c, 0x6d, 0xeb };         // $BF46 JMP $EB6D
+            byte[] tiles = {                // top left, top right, bottom left, bottom right, colors and "this is water"
+                0xa8, 0xa6, 0xae, 0xad, 0x40,   // $20: land N, S
+                0xaa, 0xab, 0xa3, 0xa9, 0x40,   // $21: E, W
+                0xa8, 0xb0, 0xae, 0xaf, 0x40,   // $22: N, E, S
+                0xa4, 0xb0, 0xa3, 0xa9, 0x40,   // $23: N, E, W
+                0xa4, 0xa6, 0xac, 0xad, 0x40,   // $24: N, S, W
+                0xaa, 0xab, 0xac, 0xaf, 0x40,   // $25: E, S, W
+                0xa4, 0xb0, 0xac, 0xaf, 0x40 }; // $26: all four
+
+            bool free = romHas(pickSite, pickOld) && romHas(tableSite, tableOld) && romHas(freedSite, freedOld)
+                && romHas(entrySite, entryOld) && romHas(entrySite2, entry2Old) && romHas(copySite, copyOld);
+            for (int lnI = 0; lnI < copyCode.Length; lnI++) free &= romData[copyRoutine + lnI] == 0xff;
+            for (int lnI = 0; lnI < tiles.Length; lnI++) free &= romData[tileSite + lnI] == 0xff;
+            if (!free)
+            {
+                warnings.Add("The shorelines couldn't be added to this ROM.");
+                return;
+            }
+
+            Array.Copy(pickNew, 0, romData, pickSite, pickNew.Length);
+            Array.Copy(tableNew, 0, romData, tableSite, tableNew.Length);
+            Array.Copy(freedNew, 0, romData, freedSite, freedNew.Length);
+            Array.Copy(entryNew, 0, romData, entrySite, entryNew.Length);
+            Array.Copy(entry2New, 0, romData, entrySite2, entry2New.Length);
+            Array.Copy(copyNew, 0, romData, copySite, copyNew.Length);
+            Array.Copy(copyCode, 0, romData, copyRoutine, copyCode.Length);
+            Array.Copy(tiles, 0, romData, tileSite, tiles.Length);
+        }
+
+        private bool romHas(int site, byte[] bytes)
+        {
+            for (int lnI = 0; lnI < bytes.Length; lnI++)
+                if (romData[site + lnI] != bytes[lnI]) return false;
+            return true;
         }
 
         /// <summary>Sets the bit of every 2x2 cell with any of this land in it.</summary>
