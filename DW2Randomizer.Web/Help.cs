@@ -24,12 +24,13 @@ namespace DW2Randomizer.Web
 
         public const string Map = "Builds a brand-new world: continents, towns, castles, caves and shrines all move.";
         public const string SmallMap = "Makes the new world 128x128, a quarter the size of the normal map. Only works with MAP (U).";
+        public const string ReplaceSearchSpots = "Makes the large map's three search spots easy to find: each one is ringed off, with a bridge leading in. This matches the behavior of small map search spots.";
         public const string Equipment = "Randomizes the power and price of weapons, armor, shields and helmets.";
         public const string WhoCanEquip = "Randomizes which heroes can use each weapon and armor.";
         public const string EquipEffects = "Randomizes which spell or effect an item has when used in battle.";
         public const string MonsterStats = "Randomizes monster HP, attack, defense, agility and evasion.";
         public const string MonsterZones = "Randomizes which monsters appear where. The early areas keep weaker monsters.";
-        public const string NoMinibosses = "Atlas never appears outside Rhone. When this is off, he can still show up in later areas, but only one at a time. Only works with MONSTER ZONES (Z).";
+        public const string NoMinibosses = "No minibosses in random battles outside Rhone. When this is off, Atlas can show up in later areas. Only works with MONSTER ZONES (Z).";
         public const string SpellLearning = "Randomizes which spells the Prince of Cannock and Princess of Moonbrooke learn, and at what level.";
         public const string SpellStrengths = "Randomizes how strong each spell is and what it costs in MP.";
         public const string HeroStats = "Randomizes the heroes' starting stats and how they grow each level.";

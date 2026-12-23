@@ -19,6 +19,8 @@ namespace DW2Randomizer.Core
         public bool MonsterZones;
         /// <summary>Atlas, Bazuzu and Zarlox never appear outside Rhone (flag b). Only matters with MonsterZones.</summary>
         public bool NoMinibosses;
+        /// <summary>Large map only: the three world map search spots are the small map's, on land with a bridge to each one.</summary>
+        public bool ReplaceSearchSpots;
         public bool SpellLearning;
         public bool SpellStrengths;
         public bool HeroStats;
@@ -71,6 +73,7 @@ namespace DW2Randomizer.Core
             o.MonsterResists = flags.Contains("V");
             o.MonsterPatterns = flags.Contains("Y");
             o.NoMinibosses = flags.Contains("b");
+            o.ReplaceSearchSpots = flags.Contains("s");
 
             if (flags.Contains("r1")) o.Intensity = 1;
             if (flags.Contains("r2")) o.Intensity = 2;
@@ -111,6 +114,7 @@ namespace DW2Randomizer.Core
             if (MonsterResists) flags += "V";
             if (MonsterPatterns) flags += "Y";
             if (NoMinibosses) flags += "b";
+            if (ReplaceSearchSpots) flags += "s";
 
             flags += Intensity == 1 ? "r1" : Intensity == 2 ? "r2" : Intensity == 3 ? "r3" : "r4";
             flags += GPReq == "75%" ? "g1" : GPReq == "50%" ? "g2" : GPReq == "33%" ? "g3" : "";

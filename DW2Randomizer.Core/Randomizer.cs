@@ -1939,11 +1939,20 @@ namespace DW2Randomizer.Core
                 if (++placementTries > MaxPlacementTries) return false; // no legal spot left: start the map over
                 int x = r1.Next() % (opt.SmallMap ? 121 : 249);
                 int y = r1.Next() % (opt.SmallMap ? 122 : 250);
-                if (validPlot(y, x, 1, 1, new int[] { maxLake }))
+                if (opt.ReplaceSearchSpots)
                 {
-                    // Confirm that the starting point is no more than 8 squares away from main land,
-                    // and that the tree isn't a stepping stone between two landmasses.
-                    if (validSeaPlot(y, x, maxLake) && landmassesAround(y, x) <= 1 && !inSeaCave(y, x))
+                    // On land, ringed by mountains with a bridge on the north side.
+                    if (validPlot(y, x, 5, 5, LaterLandmasses))
+                    {
+                        placeRingedSpot(y, x, 0x19f20, 0x03, 0x05, 0x0d, -1, 0);
+                        treeLegal = true;
+                    }
+                }
+                else if (validPlot(y, x, 1, 1, new int[] { maxLake }))
+                {
+                    // No more than 8 squares away from land, but with open water on all sides, corners too: against the
+                    // coast it can look like part of a forest.
+                    if (validSeaPlot(y, x, maxLake) && openWaterAround(y, x) && !inSeaCave(y, x))
                     {
                         map[y, x] = 0x03;
                         // Also need to update the ROM to indicate the World Tree location.
@@ -1979,6 +1988,18 @@ namespace DW2Randomizer.Core
             while (!treasuresLegal)
             {
                 if (++placementTries > MaxPlacementTries) return false; // no legal spot left: start the map over
+                if (opt.ReplaceSearchSpots)
+                {
+                    // On land, ringed by shoals with a bridge on the south side.
+                    int x = r1.Next() % 249;
+                    int y = r1.Next() % 250;
+                    if (validPlot(y, x, 5, 5, LaterLandmasses))
+                    {
+                        placeRingedSpot(y, x, 0x19f1c, 0x03, 0x13, 0x0d, 1, 0);
+                        treasuresLegal = true;
+                    }
+                    continue;
+                }
                 int treasuresX = r1.Next() % (opt.SmallMap ? 128 : 256);
                 int treasuresY = r1.Next() % (opt.SmallMap ? 128 : 256);
                 if (mapLegalStart(treasuresY, treasuresX, 4, 256))
@@ -2081,7 +2102,16 @@ namespace DW2Randomizer.Core
                 if (++placementTries > MaxPlacementTries) return false; // no legal spot left: start the map over
                 int x = r1.Next() % (opt.SmallMap ? 122 : 250);
                 int y = r1.Next() % (opt.SmallMap ? 122 : 250);
-                if (validPlot(y, x, 5, 6, new int[] { 0, 1 }))
+                if (opt.ReplaceSearchSpots)
+                {
+                    // One swamp tile ringed by water, with a bridge on the east side.
+                    if (validPlot(y, x, 5, 5, new int[] { 0, 1 }))
+                    {
+                        placeRingedSpot(y, x, 0x19f18, 0x08, 0x04, 0x09, 0, 1);
+                        mirrorLegal = true;
+                    }
+                }
+                else if (validPlot(y, x, 5, 6, new int[] { 0, 1 }))
                 {
                     for (int lnJ = 1; lnJ < 4; lnJ++)
                         for (int lnK = 1; lnK < 5; lnK++)
@@ -2362,6 +2392,7 @@ namespace DW2Randomizer.Core
             // shut the ship into a pocket of water. Start the map over if the ship can't sail everywhere it has to.
             if (!shipRoutesOpen(sailed)) return false;
             if (!seaSpotsOpen(sailed)) return false;
+            if (opt.ReplaceSearchSpots && !landSpotsReachable(sailed)) return false;
             // The Cave to Rhone's mountains, or another place, can cover the only ground the Rubiss Shrine was seen from.
             if (!seenFromLand(romData[0xa2d8], romData[0xa2d7])) return false;
 
@@ -2964,13 +2995,16 @@ namespace DW2Randomizer.Core
             // Search spots: 0x19f18 Mirror Of Ra, 0x19f1c treasures, 0x19f20 World Tree.
             if (!tileIs(0x19f18, 0x08) || !tileIs(0x19f20, 0x03)) return false;
 
-            if (opt.SmallMap) // the spots are ringed off here, so the bridge to each one matters too
-                return tileIs(0x19f18, 0x09, 0, 1) && tileIs(0x19f1c, 0x03) && tileIs(0x19f1c, 0x0d, 1) && tileIs(0x19f20, 0x0d, -1);
+            // The large map also has the Dragon's Horns.
+            if (!opt.SmallMap && (!tileIs(0xa2f5, 0x0a) || !tileIs(0xa2f8, 0x0a))) return false;
 
-            // The large map also has the Dragon's Horns. Its treasures spot is stored one tile below the shoal that
-            // marks it, and the Mirror Of Ra spot is entered from the south.
-            return tileIs(0xa2f5, 0x0a) && tileIs(0xa2f8, 0x0a)
-                && tileIs(0x19f1c, 0x13, -1) && tileIs(0x19f18, 0x08, 1);
+            if (opt.SmallMap || opt.ReplaceSearchSpots) // the spots are ringed off here, so the bridge to each one matters too
+                return tileIs(0x19f18, 0x09, 0, 1) && tileIs(0x19f1c, 0x03) && tileIs(0x19f1c, 0x0d, 1) && tileIs(0x19f20, 0x0d, -1)
+                    && (opt.SmallMap || ringIntact(0x19f18, 0x04) && ringIntact(0x19f1c, 0x13) && ringIntact(0x19f20, 0x05));
+
+            // The large map's treasures spot is stored one tile below the shoal that marks it, the Mirror Of Ra spot is
+            // entered from the south, and the World Tree stands alone in the sea.
+            return tileIs(0x19f1c, 0x13, -1) && tileIs(0x19f18, 0x08, 1) && openWaterAround(romData[0x19f21], romData[0x19f20]);
         }
 
         /// <summary>
@@ -3017,12 +3051,12 @@ namespace DW2Randomizer.Core
         }
 
         /// <summary>
-        /// Large map: true if the ship can reach the Rubiss Shrine, the treasures spot, the World Tree and the Sea Cave's shoals.
+        /// Large map: true if the ship can reach the Rubiss Shrine, the search spots at sea and the Sea Cave's shoals.
         /// Thickening Rhone can cut part of the sea off into a lake after the seas are numbered. Draws no random numbers.
         /// </summary>
         private bool seaSpotsOpen(bool[] sailed)
         {
-            foreach (int spot in new int[] { 0xa2d7, 0x19f1c, 0x19f20 }) // X, then Y
+            foreach (int spot in opt.ReplaceSearchSpots ? new int[] { 0xa2d7 } : new int[] { 0xa2d7, 0x19f1c, 0x19f20 }) // X, then Y
             {
                 int tile = romData[spot + 1] * 256 + romData[spot];
                 if (!sailed[tile] && !tilesAround(tile).Any(t => sailed[t])) return false;
@@ -3031,6 +3065,80 @@ namespace DW2Randomizer.Core
                 for (int dx = -3; dx <= 3; dx++)
                     if (sailed[((romData[0xa2e4] + dy) & 255) * 256 + ((romData[0xa2e3] + dx) & 255)]) return true;
             return false;
+        }
+
+        /// <summary>
+        /// Large map with the search spots replaced: true if you can walk to the World Tree and the treasures spot from
+        /// somewhere the ship can land, and to the Mirror Of Ra spot from Midenhall or Hamlin. Later placements can block the
+        /// ground in front of a bridge. Draws no random numbers.
+        /// </summary>
+        /// <param name="sailed">The water the ship can reach, from <see cref="shipWater"/>.</param>
+        private bool landSpotsReachable(bool[] sailed)
+        {
+            foreach (int spot in new int[] { 0x19f1c, 0x19f20 })
+            {
+                bool[] seen = walkFrom(spot);
+                if (!Enumerable.Range(0, seen.Length).Any(t => seen[t] && sailed[t])) return false;
+            }
+            bool[] nearMirror = walkFrom(0x19f18);
+            return nearMirror[romData[0xa290] * 256 + romData[0xa28f]] || nearMirror[romData[0xa299] * 256 + romData[0xa298]];
+        }
+
+        /// <summary>
+        /// Every tile you can walk to from the position stored at xAddress (X, then Y) without going through another place,
+        /// and the tiles beside those, by tile (y * 256 + x).
+        /// </summary>
+        private bool[] walkFrom(int xAddress)
+        {
+            int start = romData[xAddress + 1] * 256 + romData[xAddress];
+            bool[] seen = new bool[256 * 256];
+            Queue<int> toVisit = new Queue<int>();
+            seen[start] = true;
+            toVisit.Enqueue(start);
+            while (toVisit.Count > 0)
+                foreach (int next in tilesAround(toVisit.Dequeue()))
+                {
+                    if (seen[next]) continue;
+                    seen[next] = true;
+                    int tile = map[next / 256, next % 256];
+                    if (tile >= 0x01 && tile <= 0x09 && tile != 0x04 && tile != 0x05 || tile == 0x0d) toVisit.Enqueue(next);
+                }
+            return seen;
+        }
+
+        /// <summary>
+        /// Draws a search spot in the middle of a 5x5 plot whose top left corner is (y, x): the spot's own tile, a ring
+        /// around it and a bridge through the ring at (bridgeY, bridgeX) from the spot. Stores the spot's X, then Y, at
+        /// xAddress.
+        /// </summary>
+        private void placeRingedSpot(int y, int x, int xAddress, int spot, int ring, int bridge, int bridgeY, int bridgeX)
+        {
+            for (int lnJ = 1; lnJ <= 3; lnJ++)
+                for (int lnK = 1; lnK <= 3; lnK++)
+                    map[y + lnJ, x + lnK] = ring;
+            map[y + 2, x + 2] = spot;
+            map[y + 2 + bridgeY, x + 2 + bridgeX] = bridge;
+            romData[xAddress] = (byte)(x + 2);
+            romData[xAddress + 1] = (byte)(y + 2);
+        }
+
+        /// <summary>True if the 8 tiles around the position stored at xAddress are still the ring's own tile, bar its bridge.</summary>
+        private bool ringIntact(int xAddress, int ring)
+        {
+            int intact = 0;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if ((dy != 0 || dx != 0) && tileIs(xAddress, ring, dy, dx)) intact++;
+            return intact == 7;
+        }
+
+        /// <summary>Large map: true if all 8 tiles around (y, x) are water.</summary>
+        private bool openWaterAround(int y, int x)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if ((dy != 0 || dx != 0) && map[(y + dy) & 255, (x + dx) & 255] != 0x04) return false;
+            return true;
         }
 
         /// <summary>True if the map has this tile at the position stored at xAddress (X, then Y), moved by dy and dx.</summary>

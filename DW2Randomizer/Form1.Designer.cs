@@ -74,6 +74,7 @@
 			this.chkMonsterResists = new System.Windows.Forms.CheckBox();
 			this.chkMonsterPatterns = new System.Windows.Forms.CheckBox();
 			this.chkNoMinibosses = new System.Windows.Forms.CheckBox();
+			this.chkReplaceSearchSpots = new System.Windows.Forms.CheckBox();
 			this.chkSmallMap = new System.Windows.Forms.CheckBox();
 			this.chkTreasures = new System.Windows.Forms.CheckBox();
 			this.chkSpellStrengths = new System.Windows.Forms.CheckBox();
@@ -558,6 +559,7 @@
 			this.tabPage2.Controls.Add(this.chkMonsterResists);
 			this.tabPage2.Controls.Add(this.chkMonsterPatterns);
 			this.tabPage2.Controls.Add(this.chkNoMinibosses);
+			this.tabPage2.Controls.Add(this.chkReplaceSearchSpots);
 			this.tabPage2.Controls.Add(this.chkSmallMap);
 			this.tabPage2.Controls.Add(this.chkTreasures);
 			this.tabPage2.Controls.Add(this.chkSpellStrengths);
@@ -596,9 +598,20 @@
 			this.chkNoMinibosses.Name = "chkNoMinibosses";
 			this.chkNoMinibosses.Size = new System.Drawing.Size(180, 17);
 			this.chkNoMinibosses.TabIndex = 14;
-			this.chkNoMinibosses.Text = "No Minibosses Outside Rhone (b)";
+			this.chkNoMinibosses.Text = "No Early Minibosses (b)";
 			this.chkNoMinibosses.UseVisualStyleBackColor = true;
 			this.chkNoMinibosses.CheckedChanged += new System.EventHandler(this.determineFlags);
+			// 
+			// chkReplaceSearchSpots
+			// 
+			this.chkReplaceSearchSpots.AutoSize = true;
+			this.chkReplaceSearchSpots.Location = new System.Drawing.Point(235, 153);
+			this.chkReplaceSearchSpots.Name = "chkReplaceSearchSpots";
+			this.chkReplaceSearchSpots.Size = new System.Drawing.Size(212, 17);
+			this.chkReplaceSearchSpots.TabIndex = 15;
+			this.chkReplaceSearchSpots.Text = "Easy Search Spots (s)";
+			this.chkReplaceSearchSpots.UseVisualStyleBackColor = true;
+			this.chkReplaceSearchSpots.CheckedChanged += new System.EventHandler(this.determineFlags);
 			// 
 			// chkMonsterPatterns
 			// 
@@ -951,6 +964,7 @@
         private System.Windows.Forms.CheckBox chkMonsterResists;
         private System.Windows.Forms.CheckBox chkMonsterPatterns;
         private System.Windows.Forms.CheckBox chkNoMinibosses;
+        private System.Windows.Forms.CheckBox chkReplaceSearchSpots;
     }
 }
 

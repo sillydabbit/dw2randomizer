@@ -143,12 +143,13 @@
                     <div>
                         <Toggle Label="MAP" Flag="U" Help="@Help.Map" @bind-Value="opt.Map" @bind-Value:after="Sync" />
                         <Toggle Label="128x128 MAP" Flag="u" Help="@Help.SmallMap" @bind-Value="opt.SmallMap" @bind-Value:after="Sync" />
+                        <Toggle Label="EASY SEARCH SPOTS" Flag="s" Help="@Help.ReplaceSearchSpots" @bind-Value="opt.ReplaceSearchSpots" @bind-Value:after="Sync" />
                         <Toggle Label="EQUIPMENT" Flag="Q" Help="@Help.Equipment" @bind-Value="opt.Equipment" @bind-Value:after="Sync" />
                         <Toggle Label="WHO CAN EQUIP" Flag="W" Help="@Help.WhoCanEquip" @bind-Value="opt.WhoCanEquip" @bind-Value:after="Sync" />
                         <Toggle Label="EQUIP EFFECTS" Flag="E" Help="@Help.EquipEffects" @bind-Value="opt.EquipEffects" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER STATS" Flag="M" Help="@Help.MonsterStats" @bind-Value="opt.MonsterStats" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER ZONES" Flag="Z" Help="@Help.MonsterZones" @bind-Value="opt.MonsterZones" @bind-Value:after="Sync" />
-                        <Toggle Label="NO MINIBOSSES OUTSIDE RHONE" Flag="b" Help="@Help.NoMinibosses" @bind-Value="opt.NoMinibosses" @bind-Value:after="Sync" />
+                        <Toggle Label="NO EARLY MINIBOSSES" Flag="b" Help="@Help.NoMinibosses" @bind-Value="opt.NoMinibosses" @bind-Value:after="Sync" />
                     </div>
                     <div>
                         <Toggle Label="SPELL LEARNING" Flag="L" Help="@Help.SpellLearning" @bind-Value="opt.SpellLearning" @bind-Value:after="Sync" />
@@ -449,6 +450,7 @@
         settings.Lines.Add("XP " + opt.XPReq + ", GOLD " + opt.GPReq);
         settings.Lines.Add("ENCOUNTERS " + opt.EncounterRate);
         Line(settings, "", (opt.MonsterZones && opt.NoMinibosses, "MINIBOSSES ONLY IN RHONE"));
+        Line(settings, "", (opt.Map && !opt.SmallMap && opt.ReplaceSearchSpots, "SEARCH SPOTS ON LAND"));
         settings.Lines.Add(opt.HatStrength == "Off" ? "NO HAT EFFECT IN BATTLE" : "HAT CUTS BATTLE MP " + opt.HatStrength);
         Line(settings, "HAT CUTS FIELD MP ", (opt.FieldHatStrength != "Off", opt.FieldHatStrength));
         Line(settings, "FASTER ", (opt.SpeedHacks, "BATTLES"), (opt.Experimental, "TEXT"));
