@@ -662,7 +662,7 @@
 			this.chkHeroStores.Name = "chkHeroStores";
 			this.chkHeroStores.Size = new System.Drawing.Size(128, 17);
 			this.chkHeroStores.TabIndex = 7;
-			this.chkHeroStores.Text = "Randomize Stores (C)";
+			this.chkHeroStores.Text = "Randomize Shops (C)";
 			this.chkHeroStores.UseVisualStyleBackColor = true;
 			this.chkHeroStores.CheckedChanged += new System.EventHandler(this.determineFlags);
 			// 

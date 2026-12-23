@@ -154,7 +154,7 @@
                         <Toggle Label="SPELL LEARNING" Flag="L" Help="@Help.SpellLearning" @bind-Value="opt.SpellLearning" @bind-Value:after="Sync" />
                         <Toggle Label="SPELL STRENGTHS" Flag="S" Help="@Help.SpellStrengths" @bind-Value="opt.SpellStrengths" @bind-Value:after="Sync" />
                         <Toggle Label="HERO STATS" Flag="H" Help="@Help.HeroStats" @bind-Value="opt.HeroStats" @bind-Value:after="Sync" />
-                        <Toggle Label="STORES" Flag="C" Help="@Help.Stores" @bind-Value="opt.HeroStores" @bind-Value:after="Sync" />
+                        <Toggle Label="SHOPS" Flag="C" Help="@Help.Stores" @bind-Value="opt.HeroStores" @bind-Value:after="Sync" />
                         <Toggle Label="TREASURES" Flag="T" Help="@Help.Treasures" @bind-Value="opt.Treasures" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER RESISTS" Flag="V" Help="@Help.Resists" @bind-Value="opt.MonsterResists" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER PATTERNS" Flag="Y" Help="@Help.Patterns" @bind-Value="opt.MonsterPatterns" @bind-Value:after="Sync" />
@@ -208,7 +208,6 @@
                 }
                 @if (lastFile != null)
                 {
-                    <p>ROM HACKING COMPLETE!</p>
                     <p class="dim">@lastFile</p>
                     <p class="dim">CHECKSUM @lastChecksum</p>
                     <p><button class="cmd" @onclick="CopyChecksum" title="Copies this ROM's checksum, to compare with other racers'.">@(checksumCopied ? "COPIED!" : "COPY CHECKSUM")</button></p>
@@ -217,13 +216,18 @@
             @if (lastSummary != null)
             {
                 <div class="summary" id="summary">
-                    <p class="dim">THIS SEED WILL HAVE:</p>
-                    <ul>
-                        @foreach (var line in lastSummary)
-                        {
-                            <li>@line</li>
-                        }
-                    </ul>
+                    @foreach (var column in lastSummary)
+                    {
+                        <div>
+                            <p class="dim">@column.Title</p>
+                            <ul>
+                                @foreach (var line in column.Lines)
+                                {
+                                    <li>@line</li>
+                                }
+                            </ul>
+                        </div>
+                    }
                 </div>
             }
         </Window>
@@ -271,7 +275,7 @@
 
     bool busy, copied, checksumCopied;
     string? error, lastFile, lastChecksum;
-    List<string>? lastSummary;   // what the last generated seed has; shown under COMMAND once there is one
+    List<SummaryColumn>? lastSummary;   // what the last generated seed has; shown under COMMAND once there is one
     List<string> warnings = new();
 
     protected override async Task OnInitializedAsync()
@@ -411,45 +415,48 @@
         await Sync();
     }
 
-    // A plain-language list of what the current options do, for the COMMAND window.
-    IEnumerable<string> Summary()
+    // What the current options do, for the COMMAND window: what gets randomized, and the settings beside it.
+    // Keep every line to 24 characters, so it fits its column. Anything not turned on is left out.
+    sealed record SummaryColumn(string Title, List<string> Lines);
+
+    List<SummaryColumn> Summary()
     {
-        string[] names = { "", "LIGHT", "SILLY", "RIDICULOUS", "LUDICROUS!" };
-        yield return names[opt.Intensity] + " RANDOMNESS";
-        if (opt.Map) yield return opt.SmallMap ? "A NEW 128x128 WORLD" : "A NEW 256x256 WORLD";
-        var parts = new List<string>();
-        if (opt.MonsterStats) parts.Add("STATS");
-        if (opt.MonsterZones) parts.Add("ZONES");
-        if (opt.MonsterResists) parts.Add("RESISTS");
-        if (opt.MonsterPatterns) parts.Add("PATTERNS");
-        if (opt.XPRandomize) parts.Add("XP");
-        if (opt.GPRandomize) parts.Add("GOLD");
-        if (parts.Count > 0) yield return "RANDOM MONSTER " + string.Join(", ", parts);
-        if (opt.MonsterZones && opt.NoMinibosses) yield return "NO MINIBOSSES OUTSIDE RHONE";
-        parts.Clear();
-        if (opt.Equipment) parts.Add("POWER");
-        if (opt.WhoCanEquip) parts.Add("WHO CAN EQUIP");
-        if (opt.EquipEffects) parts.Add("EFFECTS");
-        if (parts.Count > 0) yield return "RANDOM EQUIPMENT " + string.Join(", ", parts);
-        parts.Clear();
-        if (opt.SpellLearning) parts.Add("LEARNING");
-        if (opt.SpellStrengths) parts.Add("STRENGTHS");
-        if (parts.Count > 0) yield return "RANDOM SPELL " + string.Join(", ", parts);
-        if (opt.HeroStats) yield return "RANDOM HERO STATS";
-        if (opt.HeroStores) yield return "RANDOM SHOPS";
-        if (opt.Treasures) yield return "RANDOM TREASURES";
-        if (opt.ChangeStatsToRemix) yield return "REMIX STATS";
-        yield return "XP " + opt.XPReq + ", GOLD " + opt.GPReq + ", ENCOUNTERS " + opt.EncounterRate;
-        if (opt.HatStrength == "Off") yield return "MYSTERIOUS HAT DOES NOTHING IN BATTLE";
-        else if (opt.HatStrength != "25%") yield return "MYSTERIOUS HAT CUTS BATTLE MP " + opt.HatStrength;
-        if (opt.FieldHatStrength != "Off") yield return "MYSTERIOUS HAT CUTS FIELD MP " + opt.FieldHatStrength;
-        parts.Clear();
-        if (opt.SpeedHacks) parts.Add("BATTLES");
-        if (opt.Experimental) parts.Add("TEXT");
-        if (opt.SpeedWaitMusic) parts.Add("JINGLES");
-        if (parts.Count > 0) yield return "FASTER " + string.Join(", ", parts);
-        if (opt.MenuWrap) yield return "MENU CURSORS WRAP";
-        if (opt.AllDogs) yield return "EVERYONE IS A DOG";
+        var random = new SummaryColumn("THIS SEED WILL RANDOMIZE:", new());
+        var settings = new SummaryColumn("SETTINGS:", new());
+        // One line with the parts that are on, or no line at all.
+        static void Line(SummaryColumn column, string start, params (bool On, string Text)[] parts)
+        {
+            var on = parts.Where(p => p.On).Select(p => p.Text).ToList();
+            if (on.Count > 0) column.Lines.Add(start + string.Join(", ", on));
+        }
+
+        Line(random, "A NEW ", (opt.Map, opt.SmallMap ? "128x128 WORLD" : "256x256 WORLD"));
+        Line(random, "", (opt.Treasures, "CHESTS, SEARCH SPOTS"));
+        Line(random, "MONSTER ", (opt.MonsterStats, "STATS"), (opt.MonsterZones, "ZONES"));
+        Line(random, "MONSTER ", (opt.MonsterResists, "RESISTS"), (opt.XPRandomize, "XP"));
+        Line(random, "MONSTER ", (opt.MonsterPatterns, "PATTERNS"), (opt.GPRandomize, "GOLD"));
+        Line(random, "EQUIPMENT ", (opt.Equipment, "POWER"));
+        Line(random, "EQUIPMENT ", (opt.EquipEffects, "EFFECTS"));
+        Line(random, "", (opt.WhoCanEquip, "WHO CAN EQUIP"));
+        Line(random, "SPELL ", (opt.SpellLearning, "LEARNING"));
+        Line(random, "SPELL ", (opt.SpellStrengths, "STRENGTHS"));
+        Line(random, "", (opt.HeroStats, "HERO STATS"));
+        Line(random, "", (opt.HeroStores, "SHOPS"));
+
+        string[] levels = { "", "LIGHT", "SILLY", "RIDICULOUS", "LUDICROUS!" };
+        settings.Lines.Add(levels[opt.Intensity] + " RANDOMNESS");
+        Line(settings, "", (opt.ChangeStatsToRemix, "REMIX STATS"));
+        settings.Lines.Add("XP " + opt.XPReq + ", GOLD " + opt.GPReq);
+        settings.Lines.Add("ENCOUNTERS " + opt.EncounterRate);
+        Line(settings, "", (opt.MonsterZones && opt.NoMinibosses, "MINIBOSSES ONLY IN RHONE"));
+        settings.Lines.Add(opt.HatStrength == "Off" ? "NO HAT EFFECT IN BATTLE" : "HAT CUTS BATTLE MP " + opt.HatStrength);
+        Line(settings, "HAT CUTS FIELD MP ", (opt.FieldHatStrength != "Off", opt.FieldHatStrength));
+        Line(settings, "FASTER ", (opt.SpeedHacks, "BATTLES"), (opt.Experimental, "TEXT"));
+        Line(settings, "FASTER ", (opt.SpeedWaitMusic, "JINGLES"));
+        Line(settings, "", (opt.MenuWrap, "MENU CURSORS WRAP"));
+        Line(settings, "", (opt.AllDogs, "EVERYONE IS A DOG"));
+
+        return new[] { random, settings }.Where(c => c.Lines.Count > 0).ToList();
     }
 
     async Task StandardFlagsShortcut()
@@ -596,7 +603,7 @@
             }
             lastFile = "DW2Random_" + seed + "_" + flags + ".nes";
             lastChecksum = Convert.ToHexString(SHA1.HashData(result.ChecksumRom)).ToLowerInvariant();
-            lastSummary = Summary().ToList();
+            lastSummary = Summary();
             await JS.InvokeVoidAsync("dw2r.download", lastFile, result.Rom);
         }
         catch (Exception ex)
