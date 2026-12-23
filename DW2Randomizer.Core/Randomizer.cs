@@ -4085,7 +4085,8 @@ namespace DW2Randomizer.Core
             }
 
             int[] monsterSpells = { 0x127d5, 0x127e9, 0x127df, 0x12816, 0x127e4, 0x12848, 0x1284d };
-            int[] monsterCmd = { 0x13528, 0x1352c, 0x1352a, 0x13535, 0x13511, 0x13513, 0x13540, 0x13541 };
+            // Spell n's strength is at 0x127d5 + 5n and its command target at 0x13528 + n.
+            int[] monsterCmd = { 0x13528, 0x1352c, 0x1352a, 0x13535, 0x1352b, 0x13540, 0x13541 };
             for (int lnI = 0; lnI < monsterSpells.Length; lnI++)
             {
                 int byteToUse = monsterSpells[lnI];
