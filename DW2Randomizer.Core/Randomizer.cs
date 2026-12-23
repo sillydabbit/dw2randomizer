@@ -2209,7 +2209,9 @@ namespace DW2Randomizer.Core
                 int x = r1.Next() % (opt.SmallMap ? 125 : 253);
                 int y = r1.Next() % (opt.SmallMap ? 125 : 253);
 
-                if (validPlot(y, x, 1, 1, (lnI == 1 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses)))
+                // The Zahan Shrine (11) is where Midenhall castle's warp comes out. It stays on Midenhall's landmass, as on the
+                // small map, so the warp can't skip ahead.
+                if (validPlot(y, x, 1, 1, (lnI == 1 || lnI == 11 ? new int[] { 0 } : lnI == 8 ? new int[] { 1 } : lnI == 7 ? new int[] { 2 } : lnI == 6 ? new int[] { 5 } : LaterLandmasses)))
                 {
                     map[y, x] = 0x0b;
 
@@ -2236,13 +2238,15 @@ namespace DW2Randomizer.Core
             }
 
             // Then the caves.
+            // The Cave to Hamlin's far exit comes out on Hamlin's landmass on 1 map in 3, otherwise on any other but Rhone.
+            int[] farExit = r1.Next() % 3 == 0 ? new int[] { 1 } : new int[] { 0, 2, 3, 4 };
             placementTries = 0;
             for (int lnI = 0; lnI < 6; lnI++)
             {
                 int x = r1.Next() % (opt.SmallMap ? 123 : 253);
                 int y = r1.Next() % (opt.SmallMap ? 123 : 253);
 
-                if (validPlot(y, x, 1, 1, (lnI == 2 ? new int[] { 0 } : lnI == 3 ? new int[] { 1 } : lnI == 4 ? new int[] { 5 } : LaterLandmasses)))
+                if (validPlot(y, x, 1, 1, (lnI == 0 ? farExit : lnI == 2 ? new int[] { 0 } : lnI == 3 ? new int[] { 1 } : lnI == 4 ? new int[] { 5 } : LaterLandmasses)))
                 {
                     map[y, x] = 0x0c;
 
