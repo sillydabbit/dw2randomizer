@@ -333,6 +333,11 @@ namespace DW2Randomizer.Core
             romData[0xaa88] = 0x09;
             romData[0xaa8e] = 0x09;
             romData[0xaa93] = 0x09;
+
+            // The ship once it's been boarded: while sailing, where you leave it, and when the world map loads.
+            romData[0x1bdbd] = 0x09;
+            romData[0x3d3c2] = 0x09;
+            romData[0x3e572] = 0x09;
         }
 
         private bool randomizeMapv5(Random r1)
@@ -4414,7 +4419,13 @@ namespace DW2Randomizer.Core
             // randomize starting gold
             romData[0x19c84] = (byte)(r1.Next() % 256);
             // Replace Dew's Yarn location with gold so people don't go there hoping they can also get the Magic Loom.
-            romData[0x19b5c] = 0x49;
+            // 0x4a is the 561 to 624 gold a chest can have. This only picks what the spot gives; the chests don't change.
+            romData[0x19b5c] = 0x4a;
+            // Go straight to the 1 in 4 roll ($9B51: JMP $9B5D). The checks this skips are for the yarn: whether anyone has the
+            // item already (equipped gear shares numbers with the gold, so it could count as having it) or Water Flying Clothes.
+            romData[0x19b61] = 0x4c;
+            romData[0x19b62] = 0x5d;
+            romData[0x19b63] = 0x9b;
 
             List<byte> treasureList = new List<byte>();
             byte[] legalTreasures = { 0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
