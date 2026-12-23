@@ -7,17 +7,18 @@ A randomizer for Dragon Warrior II (NES). This repo picks up where [gameboy9's o
 
 Both need your own Dragon Warrior II (U) ROM. For the same ROM, seed and flags, the web app and the Windows app produce byte-identical ROMs, so checksums line up between racers on the same version.
 
-Seeds without a map flag are unchanged from 2.10.6a. Seeds with one are not: 2.11.0 keeps the large map's starting landmasses clear and redoes maps that hung, overflowed, blocked the Moon Tower, cut off the ship or Hargon's Castle, or let you walk between landmasses, so every large-map seed generates a different map. Most small maps keep their layout, but they now always leave a sea lane around Rhone, so their checksums change too; about 2% get a new map because something was covered. See the [release notes](https://github.com/sillydabbit/dw2randomizer/releases) for details.
+Every seed has a new checksum in 2.12.0, so racers all need to be on the same version. Seeds with a randomized map get shorelines wherever water meets land, and nearly every large map gets a new layout. See the [release notes](https://github.com/sillydabbit/dw2randomizer/releases) for details.
 
 ## Features
 - Adjust enemy attributes to DW2 Remix values. **
 - Reduce gold and experience requirements to reduce grinding.
 - Randomize the world map
+- Easy Search Spots (`s`): rings off the large map's three search spots, each with a bridge leading in, like the small map's.
 - Rename the prince and princess to whatever you want.
 - Randomize XP/GP gains.
 - Randomize equipment powers, as well as who can equip those items.
 - Randomize monster stats and zones.
-- Outside Rhone, Atlas only ever shows up one at a time. The `b` flag keeps him out of those areas completely.
+- Outside Rhone, Atlas only ever shows up one at a time. No Early Minibosses (`b`) keeps him out of those areas completely.
 - Randomize spell learning and spell powers.  (i.e. Firebal could hit all enemies for 80 damage each)
 - Randomize hero statistics
 - Randomize shops and treasures (but certain items are guaranteed to be found before they are required)
