@@ -1623,6 +1623,8 @@ namespace DW2Randomizer.Core
             if (landmassesAround(romData[0xa2f9], romData[0xa2f8]) > 1 || landmassesAround(romData[0xa2f6], romData[0xa2f5]) > 1)
                 return false;
 
+            if (!opt.SmallMap) widenStrips(maxLake);
+
             // Remove tiny gaps
             //for (int lnI = 3; lnI < (opt.SmallMap ? 128 : 256); lnI++)
             //    for (int lnJ = 3; lnJ < (opt.SmallMap ? 128 : 256); lnJ++)
@@ -1967,7 +1969,7 @@ namespace DW2Randomizer.Core
                 int rubissY = r1.Next() % (opt.SmallMap ? 128 : 256);
                 if (mapLegalStart(rubissY, rubissX, 4, 256))
                 {
-                    if (validSeaPlot(rubissY, rubissX, maxLake) && !inSeaCave(rubissY, rubissX))
+                    if (validSeaPlot(rubissY, rubissX, maxLake) && !inSeaCave(rubissY, rubissX) && (opt.SmallMap || seenFromLand(rubissY, rubissX)))
                     {
                         map[rubissY, rubissX] = 0x0b;
                         romData[0xa2d7] = (byte)rubissX;
@@ -2353,6 +2355,9 @@ namespace DW2Randomizer.Core
             // Something in the sea (a Dragon's Horn, the Sea Cave...) can still plug the mouth of the Moon Tower's channel or
             // shut the ship into a pocket of water. Start the map over if the ship can't sail everywhere it has to.
             if (!shipRoutesOpen(sailed)) return false;
+            if (!seaSpotsOpen(sailed)) return false;
+            // The Cave to Rhone's mountains, or another place, can cover the only ground the Rubiss Shrine was seen from.
+            if (!seenFromLand(romData[0xa2d8], romData[0xa2d7])) return false;
 
             // Now let's enter all of this into the ROM...
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
@@ -2671,6 +2676,124 @@ namespace DW2Randomizer.Core
         }
 
         /// <summary>
+        /// Large map: the random walk that draws a landmass leaves strips of land one or two tiles wide where it wanders off. This
+        /// widens strips of 8 tiles or more, by 1 to 3 tiles on each side in patches so they don't look like ropes. New land stays
+        /// off other landmasses, kept lakes, Rhone's sea lane and the Dragon's Horn strait. Rhone isn't widened. Draws no random
+        /// numbers.
+        /// </summary>
+        /// <param name="sea">The main sea's island number.</param>
+        private void widenStrips(int sea)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                // Land that fits in a 3x3 square of land isn't part of a strip.
+                bool[,] thick = new bool[256, 256];
+                for (int y = 0; y < 256; y++)
+                    for (int x = 0; x < 256; x++)
+                    {
+                        bool square = true;
+                        for (int lnI = 0; lnI < 9 && square; lnI++)
+                            square = island[(y + lnI / 3) & 255, (x + lnI % 3) & 255] != sea;
+                        for (int lnI = 0; lnI < 9 && square; lnI++)
+                            thick[(y + lnI / 3) & 255, (x + lnI % 3) & 255] = true;
+                    }
+
+                bool[,] seen = new bool[256, 256];
+                List<int> strips = new List<int>(); // y * 256 + x
+                for (int y = 0; y < 256; y++)
+                    for (int x = 0; x < 256; x++)
+                    {
+                        int land = island[y, x];
+                        if (land < 0 || land > 4) continue;
+                        List<int> strip = connected(y, x, seen, (cy, cx) => !thick[cy, cx] && island[cy, cx] == land);
+                        if (strip.Count >= 8) strips.AddRange(strip);
+                    }
+
+                foreach (int cell in strips)
+                {
+                    int cy = cell / 256, cx = cell % 256;
+                    int patch = cy / 5 * 7919 + cx / 5 * 104729 + pass * 31;
+                    int reach = 1 + (patch ^ (patch >> 7)) % 3;
+                    for (int dy = -reach; dy <= reach; dy++)
+                        for (int dx = -reach; dx <= reach; dx++)
+                        {
+                            int y = (cy + dy) & 255, x = (cx + dx) & 255;
+                            if (reach > 1 && dy * dy + dx * dx > reach * reach + 1) continue; // round off the corners
+                            if (!canWiden(y, x, island[cy, cx], sea)) continue;
+                            island[y, x] = island[cy, cx];
+                            map[y, x] = map[cy, cx];
+                        }
+                }
+
+                // Water that widening cut off from the sea becomes land too, unless it touches more than one landmass.
+                seen = new bool[256, 256];
+                List<List<int>> waters = new List<List<int>>();
+                for (int y = 0; y < 256; y++)
+                    for (int x = 0; x < 256; x++)
+                    {
+                        List<int> water = connected(y, x, seen, (cy, cx) => island[cy, cx] == sea);
+                        if (water.Count > 0) waters.Add(water);
+                    }
+                foreach (List<int> water in waters.OrderByDescending(w => w.Count).Skip(1))
+                {
+                    HashSet<int> lands = new HashSet<int>();
+                    foreach (int cell in water)
+                        foreach (int next in tilesAround(cell))
+                            if (island[next / 256, next % 256] != sea) lands.Add(island[next / 256, next % 256]);
+                    if (lands.Count != 1 || lands.First() > 4) continue;
+                    foreach (int cell in water)
+                    {
+                        island[cell / 256, cell % 256] = lands.First();
+                        map[cell / 256, cell % 256] = 0x01;
+                    }
+                    fillFromShore(water); // the terrain around it, never a place's own tile
+                }
+            }
+        }
+
+        /// <summary>
+        /// True if a tile of open sea can become part of a landmass: nothing else is within 2 tiles (5 for Rhone, as in
+        /// mapLegalPlot), and the Dragon's Horn towers aren't within 6.
+        /// </summary>
+        private bool canWiden(int y, int x, int land, int sea)
+        {
+            if (island[y, x] != sea || map[y, x] != 0x04) return false;
+            foreach (int tower in new int[] { 0xa2f5, 0xa2f8 })
+            {
+                int dx = Math.Abs(x - romData[tower]), dy = Math.Abs(y - romData[tower + 1]);
+                if (Math.Min(dx, 256 - dx) <= 6 && Math.Min(dy, 256 - dy) <= 6) return false;
+            }
+            for (int dy = -5; dy <= 5; dy++)
+                for (int dx = -5; dx <= 5; dx++)
+                {
+                    int near = island[(y + dy) & 255, (x + dx) & 255];
+                    if (near == land || near == sea) continue;
+                    if (near == 5 || (Math.Abs(dy) <= 2 && Math.Abs(dx) <= 2)) return false;
+                }
+            return true;
+        }
+
+        /// <summary>
+        /// The tiles (y * 256 + x) joined to this one that pass the test and weren't seen yet, and marks them seen. Empty if this
+        /// one doesn't pass.
+        /// </summary>
+        private static List<int> connected(int y, int x, bool[,] seen, Func<int, int, bool> test)
+        {
+            List<int> found = new List<int>();
+            if (seen[y, x] || !test(y, x)) return found;
+            seen[y, x] = true;
+            found.Add(y * 256 + x);
+            for (int lnI = 0; lnI < found.Count; lnI++)
+                foreach (int next in tilesAround(found[lnI]))
+                {
+                    if (seen[next / 256, next % 256] || !test(next / 256, next % 256)) continue;
+                    seen[next / 256, next % 256] = true;
+                    found.Add(next);
+                }
+            return found;
+        }
+
+        /// <summary>
         /// Large map, after the map is squeezed to fit: removes the one-tall terrain strips the squeeze leaves. A strip is
         /// tiles in a row that match neither the row above nor the row below; it takes the terrain those rows share most,
         /// if that covers at least half of it. The first pass makes only the trims that save space (stray specks, mostly);
@@ -2920,6 +3043,23 @@ namespace DW2Randomizer.Core
             return true;
         }
 
+        /// <summary>
+        /// Large map: true if the ship can reach the Rubiss Shrine, the treasures spot, the World Tree and the Sea Cave's shoals.
+        /// Thickening Rhone can cut part of the sea off into a lake after the seas are numbered. Draws no random numbers.
+        /// </summary>
+        private bool seaSpotsOpen(bool[] sailed)
+        {
+            foreach (int spot in new int[] { 0xa2d7, 0x19f1c, 0x19f20 }) // X, then Y
+            {
+                int tile = romData[spot + 1] * 256 + romData[spot];
+                if (!sailed[tile] && !tilesAround(tile).Any(t => sailed[t])) return false;
+            }
+            for (int dy = -4; dy <= 4; dy++)
+                for (int dx = -3; dx <= 3; dx++)
+                    if (sailed[((romData[0xa2e4] + dy) & 255) * 256 + ((romData[0xa2e3] + dx) & 255)]) return true;
+            return false;
+        }
+
         /// <summary>True if the map has this tile at the position stored at xAddress (X, then Y), moved by dy and dx.</summary>
         private bool tileIs(int xAddress, int tile, int dy = 0, int dx = 0)
         {
@@ -2947,6 +3087,21 @@ namespace DW2Randomizer.Core
                     landmasses.Add(island[ny, nx]);
             }
             return landmasses.Count;
+        }
+
+        /// <summary>
+        /// Large map: true if the tile shows on screen from somewhere the party can walk, other than Rhone. The screen is 16 tiles
+        /// wide and 15 tall with the party at (8, 7); its outer edge isn't counted, because a TV can cut it off.
+        /// </summary>
+        private bool seenFromLand(int y, int x)
+        {
+            for (int dy = -6; dy <= 6; dy++)
+                for (int dx = -7; dx <= 7; dx++)
+                {
+                    int ny = (y + dy) & 255, nx = (x + dx) & 255, tile = map[ny, nx];
+                    if (island[ny, nx] >= 0 && island[ny, nx] <= 4 && tile != 0x04 && tile != 0x05 && tile != 0x13) return true;
+                }
+            return false;
         }
 
         private bool validSeaPlot(int y, int x, int maxLake, int steps = 8)
