@@ -17,6 +17,8 @@ namespace DW2Randomizer.Core
         public bool EquipEffects;
         public bool MonsterStats;
         public bool MonsterZones;
+        /// <summary>Atlas, Bazuzu and Zarlox never appear outside Rhone (flag b). Only matters with MonsterZones.</summary>
+        public bool NoMinibosses;
         public bool SpellLearning;
         public bool SpellStrengths;
         public bool HeroStats;
@@ -68,6 +70,7 @@ namespace DW2Randomizer.Core
             o.MenuWrap = flags.Contains("w");
             o.MonsterResists = flags.Contains("V");
             o.MonsterPatterns = flags.Contains("Y");
+            o.NoMinibosses = flags.Contains("b");
 
             if (flags.Contains("r1")) o.Intensity = 1;
             if (flags.Contains("r2")) o.Intensity = 2;
@@ -107,6 +110,7 @@ namespace DW2Randomizer.Core
             if (MenuWrap) flags += "w";
             if (MonsterResists) flags += "V";
             if (MonsterPatterns) flags += "Y";
+            if (NoMinibosses) flags += "b";
 
             flags += Intensity == 1 ? "r1" : Intensity == 2 ? "r2" : Intensity == 3 ? "r3" : "r4";
             flags += GPReq == "75%" ? "g1" : GPReq == "50%" ? "g2" : GPReq == "33%" ? "g3" : "";

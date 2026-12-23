@@ -161,6 +161,7 @@ namespace DW2Randomizer
                 MenuWrap = chkMenuWrap.Checked,
                 MonsterResists = chkMonsterResists.Checked,
                 MonsterPatterns = chkMonsterPatterns.Checked,
+                NoMinibosses = chkNoMinibosses.Checked,
                 AllDogs = chkAllDogs.Checked,
                 Intensity = radSlightIntensity.Checked ? 1 : radModerateIntensity.Checked ? 2 : radHeavyIntensity.Checked ? 3 : 4,
                 GPReq = (string)cboGPReq.SelectedItem,
@@ -340,6 +341,7 @@ namespace DW2Randomizer
             chkMenuWrap.Checked = (txtFlags.Text.Contains("w"));
             chkMonsterResists.Checked = (txtFlags.Text.Contains("V"));
             chkMonsterPatterns.Checked = (txtFlags.Text.Contains("Y"));
+            chkNoMinibosses.Checked = (txtFlags.Text.Contains("b"));
 
             if (txtFlags.Text.Contains("r1")) radSlightIntensity.Checked = true;
             if (txtFlags.Text.Contains("r2")) radModerateIntensity.Checked = true;
@@ -402,6 +404,8 @@ namespace DW2Randomizer
                 flags += "V";
             if (chkMonsterPatterns.Checked)
                 flags += "Y";
+            if (chkNoMinibosses.Checked)
+                flags += "b";
 
             flags += (radSlightIntensity.Checked ? "r1" : radModerateIntensity.Checked ? "r2" : radHeavyIntensity.Checked ? "r3" : "r4");
             flags += ((string)cboGPReq.SelectedItem == "75%" ? "g1" : (string)cboGPReq.SelectedItem == "50%" ? "g2" : (string)cboGPReq.SelectedItem == "33%" ? "g3" : "");

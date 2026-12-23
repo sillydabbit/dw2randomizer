@@ -235,6 +235,8 @@ namespace DW2Randomizer.Core
             skipPrologue();
             reviveAllCharsOnCOD();
             boardOnlyVisibleShips();
+            setLandMonsters();
+            setRhoneSnow();
             result.ChecksumRom = (byte[])romData.Clone();
             renamePrincePrincess();
             if (opt.AllDogs)
@@ -1337,18 +1339,6 @@ namespace DW2Randomizer.Core
                     for (int j = y; j < y + width; j++)
                         zone[i, j] = zoneNumber;
 
-                // Snow definition
-                romData[0x3e2b6] = (byte)(y * 8);
-                romData[0x3e2ba] = (byte)((y + width) * 8);
-                romData[0x3e2ac] = (byte)(x * 8);
-                romData[0x3e2b0] = (byte)((x + length) * 8);
-
-                // Tantegel definition - TODO:  Find romData location, then change so it's on an 8x8 grid around Tantegel
-                //romData[0x3e2b6] = (byte)(y * 8);
-                //romData[0x3e2ba] = (byte)((y + width) * 8);
-                //romData[0x3e2ac] = (byte)(x * 8);
-                //romData[0x3e2b0] = (byte)((x + length) * 8);
-
                 return true;
             }
         }
@@ -2334,6 +2324,17 @@ namespace DW2Randomizer.Core
             for (int lnI = 0; lnI < 256; lnI++)
                 for (int lnJ = 0; lnJ < 256; lnJ++)
                     if (island[lnI, lnJ] == 0) midenZone[lnI / 16, lnJ / 16] = true;
+            // Rhone's monster sets are only for Rhone. A later continent that shares a zone with it gets one of its own sets
+            // instead; setLandMonsters keeps Rhone itself on Rhone's. No random numbers are drawn here either.
+            int[] laterSets = { 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x39, 0x3b };
+            bool[,] laterZone = new bool[16, 16];
+            for (int lnI = 0; lnI < 256; lnI++)
+                for (int lnJ = 0; lnJ < 256; lnJ++)
+                    if (island[lnI, lnJ] >= 2 && island[lnI, lnJ] <= 4) laterZone[lnI / 16, lnJ / 16] = true;
+            for (int mzY = 0; mzY < 16; mzY++)
+                for (int mzX = 0; mzX < 16; mzX++)
+                    if (laterZone[mzY, mzX] && !midenZone[mzY, mzX] && monsterZones[mzY, mzX] != 0xff && (monsterZones[mzY, mzX] & 0x3e) == 0x32)
+                        monsterZones[mzY, mzX] = (monsterZones[mzY, mzX] & 0xc0) | laterSets[(mzY * 16 + mzX) % laterSets.Length];
             for (int mzY = 0; mzY < 16; mzY++)
                 for (int mzX = 0; mzX < 16; mzX++)
                     if (midenZone[mzY, mzX] && monsterZones[mzY, mzX] != 0xff && (monsterZones[mzY, mzX] & 0x3f) >= 9)
@@ -2363,7 +2364,6 @@ namespace DW2Randomizer.Core
             // The sprite tables start right after the map's space, so a map that doesn't fit would overwrite
             // them (the corrupted hero sprite players saw on large maps). Start the map over instead.
             if (MapDataStart + mapBytes() > MapDataEnd) return false;
-            setRhoneSnow();
             int lnPointer = MapDataStart;
 
             for (int lnI = 0; lnI <= 256; lnI++) // <---- There is a final pointer for lnI = 256, probably indicating the conclusion of the map.
@@ -2890,84 +2890,52 @@ namespace DW2Randomizer.Core
             0xa5, 0x16, 0xc9, 0x54, 0x90, 0x12, 0xc9, 0x90, 0xb0, 0x0e, 0xa5, 0x17, 0xc9, 0x91, 0x90, 0x08,
             0xc9, 0xba, 0xb0, 0x04, 0xa9, 0x68, 0x85, 0x27 };
         const int snowRoutine = 0x1d410;        // bank 7 $9400
-        const int snowCells = 0x1d450;          // bank 7 $9440, 128 bytes
         const int snowSlot = 0x1c01c;           // bank 7 pointer slot 6 ($E6)
 
         /// <summary>
-        /// Large map: puts the winter colors on Rhone. The game uses them inside one fixed rectangle, where Rhone is in the
-        /// original map. The large map's Rhone is somewhere else, has an irregular shape and can wrap around the edge of the
-        /// world, so the check now far-calls (JSR $FE97 + selector $E6) a routine in bank 7's unused space that looks the
-        /// player's position up in a list of 8x8 cells, one bit each. Uses no randomness.
+        /// Random maps: puts the winter colors on Rhone. The game turns them on inside one fixed rectangle, where Rhone is in
+        /// the original map, and only leaving a town or another place turns them off again. A fight at sea next to Rhone left the
+        /// whole world in winter colors. The check now far-calls (JSR $FE97 + selector $E6) a routine in bank 7's unused space
+        /// that picks the colors every time the world map is drawn: winter when the party stands on Rhone (setLandMonsters'
+        /// list of Rhone's land), normal everywhere else and on the ship. Uses no randomness.
         /// </summary>
         private void setRhoneSnow()
         {
-            bool matches = romData[snowSlot] == 0xff && romData[snowSlot + 1] == 0xff
-                || romData[snowSlot] == 0x00 && romData[snowSlot + 1] == 0x94;
+            if (!opt.Map) return;
+            byte[] code = {
+                0xa5, 0xcf,             // $9400 LDA $CF
+                0x29, 0x04,             //       AND #$04
+                0xd0, 0x0f,             //       BNE $9415  ; aboard the ship
+                0xa5, 0xd7,             //       LDA $D7
+                0x48,                   //       PHA
+                0xa9, 0x98,             //       LDA #$98
+                0x20, 0xaa, 0x95,       //       JSR $95AA  ; carry = on Rhone
+                0x68,                   //       PLA
+                0x85, 0xd7,             //       STA $D7
+                0xa9, 0x68,             //       LDA #$68   ; winter, same as the original check
+                0xb0, 0x02,             //       BCS $9417
+                0xa9, 0x00,             // $9415 LDA #$00   ; normal, same as leaving a place
+                0x85, 0x27,             // $9417 STA $27
+                0xa2, 0x00,             //       LDX #$00
+                0x60                    //       RTS
+            };
+            byte[] call = { 0x20, 0x97, 0xfe, 0xe6, 0x4c, 0xb1, 0xe2 }; // JSR $FE97 / .db $E6 / JMP $E2B1
+
+            bool matches = romData[landSlot] == 0x00 && romData[landSlot + 1] == 0x95; // the list and its lookup are there
+            matches &= romData[snowSlot] == 0xff && romData[snowSlot + 1] == 0xff;
             for (int lnI = 0; lnI < snowOld.Length; lnI++) matches &= romData[snowSite + lnI] == snowOld[lnI];
+            for (int lnI = 0; lnI < code.Length; lnI++) matches &= romData[snowRoutine + lnI] == 0xff;
             if (!matches)
             {
                 warnings.Add("The winter colors couldn't be moved to Rhone on this ROM.");
                 return;
             }
 
-            byte[] code = {
-                0xa5, 0x16,             // $9400 LDA $16        X position
-                0x4a, 0x4a, 0x4a,       //       LSR x3
-                0x29, 0x07,             //       AND #$07
-                0xaa,                   //       TAX            X = bit in the byte
-                0xa5, 0x16,             //       LDA $16
-                0x2a, 0x2a, 0x2a,       //       ROL x3
-                0x29, 0x03,             //       AND #$03
-                0x85, 0xd6,             //       STA $D6        byte in the row (the far call reuses $D6 itself)
-                0xa5, 0x17,             //       LDA $17        Y position
-                0x4a,                   //       LSR
-                0x29, 0x7c,             //       AND #$7C       row of cells * 4
-                0x05, 0xd6,             //       ORA $D6
-                0xa8,                   //       TAY
-                0xb9, 0x40, 0x94,       //       LDA $9440,Y
-                0x4a,                   // $941B LSR            move the cell's bit into the carry
-                0xca,                   //       DEX
-                0x10, 0xfc,             //       BPL $941B
-                0xe8,                   //       INX            back to 0, as the original check leaves it
-                0x90, 0x04,             //       BCC +4
-                0xa9, 0x68,             //       LDA #$68       same as the original check
-                0x85, 0x27,             //       STA $27
-                0x60                    //       RTS
-            };
-            byte[] call = { 0x20, 0x97, 0xfe, 0xe6, 0x4c, 0xb1, 0xe2 }; // JSR $FE97 / .db $E6 / JMP $E2B1
-
-            byte[] cells = new byte[128];
-            for (int cellY = 0; cellY < 32; cellY++)
-                for (int cellX = 0; cellX < 32; cellX++)
-                    if (rhoneCell(cellY * 8, cellX * 8))
-                        cells[cellY * 4 + cellX / 8] |= (byte)(1 << (cellX % 8));
-
             Array.Copy(code, 0, romData, snowRoutine, code.Length);
-            Array.Copy(cells, 0, romData, snowCells, cells.Length);
             romData[snowSlot] = 0x00;
             romData[snowSlot + 1] = 0x94;
             for (int lnI = 0; lnI < snowOld.Length; lnI++)
                 romData[snowSite + lnI] = lnI < call.Length ? call[lnI] : (byte)0xea;
-        }
-
-        /// <summary>Whether the 8x8 cell of the large map at (top, left) is Rhone's: it holds a place in Rhone, or more of
-        /// Rhone's walkable land than anyone else's, or only Rhone's mountains.</summary>
-        private bool rhoneCell(int top, int left)
-        {
-            int rhone = 0, others = 0;
-            bool mountains = false, rhonePlace = false, otherPlace = false;
-            for (int y = top; y < top + 8; y++)
-                for (int x = left; x < left + 8; x++)
-                {
-                    bool mine = island[y, x] == 5;
-                    int tile = map[y, x];
-                    if (tile == 0x04) continue;
-                    if (tile == 0x05) { mountains |= mine; continue; }
-                    if (mine) rhone++; else others++;
-                    if (tile >= 0x0a && tile <= 0x12 && tile != 0x0d) { if (mine) rhonePlace = true; else otherPlace = true; }
-                }
-            if (rhonePlace != otherPlace) return rhonePlace;
-            return rhone > others || (rhone == 0 && others == 0 && mountains);
         }
 
         /// <summary>
@@ -3926,6 +3894,18 @@ namespace DW2Randomizer.Core
                         enemyStats[14] = (byte)((enemyPage2[0] ? 1 : 0) + (enemyPage2[1] ? 2 : 0) + (enemyPage2[2] ? 4 : 0) + (enemyPage2[3] ? 8 : 0) +
                             (enemyPage2[4] ? 16 : 0) + (enemyPage2[5] ? 32 : 0) + (enemyPage2[6] ? 64 : 0) + (enemyPage2[7] ? 128 : 0));
                     }
+
+                    // Call For Help brings in another of the caller's own kind.  Atlas never gets it, so it can't bring in a second Atlas.
+                    if (lnI == Atlas - 1)
+                        for (int lnJ = 0; lnJ < 8; lnJ++)
+                        {
+                            int shift = (lnJ % 2 == 0 ? 4 : 0);
+                            if ((enemyStats[14] & (1 << lnJ)) != 0 && ((enemyStats[10 + lnJ / 2] >> shift) & 0x0f) == 0x0c)
+                            {
+                                enemyStats[10 + lnJ / 2] &= (byte)~(0x0f << shift); // regular attack instead
+                                enemyStats[14] &= (byte)~(1 << lnJ);
+                            }
+                        }
                 }
 
                 xp = (xp < 0 ? 1 : xp); // (float)Math.Round(xp, 0);
@@ -3961,6 +3941,254 @@ namespace DW2Randomizer.Core
             return finalStat;
         }
 
+        // Hargon's Castle minibosses: 78 = Atlas, 79 = Bazuzu, 80 = Zarlox.
+        private const int Atlas = 78;
+
+        /// <summary>
+        /// Picks a monster for a fight outside Rhone, from count monsters starting at first.  With flag b, Atlas is swapped for
+        /// another monster.  It always uses the one random number it's given, so nothing else in the seed changes.
+        /// </summary>
+        private int monsterOutsideRhone(int random, int count, int first)
+        {
+            int monster = (random % count) + first;
+            if (opt.NoMinibosses && monster >= Atlas)
+                monster = ((random / count) % (Atlas - first)) + first;
+            return monster;
+        }
+
+        // The world map's monster zone lookup and the group size roll, both in bank 4, and what they call.
+        const int zoneSite = 0x1008d;           // $807D: LDA $83C6,X (the zone of the 16x16 square the party is in)
+        const int groupSite = 0x10296;          // $8286: LDA $D8 / CMP #$12, right after the group sizes are rolled
+        const int landGlue = 0x13f78;           // bank 4 $BF68, unused space
+        const int landRoutine = 0x1d510;        // bank 7 $9500
+        const int landCells = 0x1d810;          // bank 7 $9800, Rhone's 2048 bytes and then Hamlin's
+        const int landSlot = 0x1c01e;           // bank 7 pointer slot 7 ($E7)
+
+        /// <summary>
+        /// Monster rules that go by the land the party is standing on.  The game only knows a monster zone for each 16x16
+        /// square (8x8 on the small map), and on the large map two continents often share one.
+        /// - Large map: Rhone always gets Rhone's monsters, and Hamlin's continent always gets its own.
+        /// - Random monster zones: outside Rhone, its cave and Hargon's Castle, and on the ship, a random fight has one miniboss at most, or
+        ///   none with flag b (a random regular monster from Rhone's list takes its place).
+        /// Both far-call (JSR $FE97 + selector $E7) a routine in bank 7's unused space that looks the party's position up in
+        /// lists of 2x2 cells, one bit each.  Uses no randomness.
+        /// </summary>
+        private void setLandMonsters()
+        {
+            bool largeMap = opt.Map && !opt.SmallMap;
+            if (!opt.Map && !opt.MonsterZones) return; // setRhoneSnow needs Rhone's list on every random map
+
+            byte[] zoneOld = { 0xbd, 0xc6, 0x83 };
+            byte[] zoneNew = { 0x20, 0x68, 0xbf };         // JSR $BF68
+            byte[] groupOld = { 0xa5, 0xd8, 0xc9, 0x12 };
+            byte[] groupNew = { 0x20, 0x71, 0xbf, 0xea };  // JSR $BF71 / NOP
+            byte[] glue = {
+                0xbd, 0xc6, 0x83,       // $BF68 LDA $83C6,X
+                0x18,                   //       CLC
+                0x20, 0x97, 0xfe, 0xe7, //       JSR $FE97 / .db $E7
+                0x60,                   //       RTS
+                0xa5, 0xd8,             // $BF71 LDA $D8
+                0xc9, 0x12,             //       CMP #$12
+                0x90, 0x09,             //       BCC $BF80      the easy zones have no minibosses
+                0x38,                   //       SEC
+                0x20, 0x97, 0xfe, 0xe7, //       JSR $FE97 / .db $E7
+                0xa5, 0xd8,             //       LDA $D8
+                0xc9, 0x12,             //       CMP #$12
+                0x60 };                 // $BF80 RTS
+            byte[] code = {
+                0xb0, 0x4f,              // $9500 BCS $9551  ; carry clear = zone lookup, set = miniboss limit
+                0x85, 0xd5,              //       STA $D5  ; the 16x16 square's zone, with the sea's zone in the top two bits
+                0x98,                    //       TYA
+                0x48,                    //       PHA
+                0xa9, 0x98,              //       LDA #$98
+                0x20, 0xaa, 0x95,        //       JSR $95AA
+                0x90, 0x15,              //       BCC $9522
+                0xa5, 0xd5,              //       LDA $D5
+                0x29, 0x3e,              //       AND #$3E
+                0xc9, 0x32,              //       CMP #50
+                0xf0, 0x37,              //       BEQ $954C  ; already 50 or 51
+                0xa5, 0x17,              //       LDA $17
+                0x29, 0x10,              //       AND #$10
+                0xf0, 0x02,              //       BEQ $951D  ; otherwise 50 and 51 take turns, one row of squares each
+                0xa9, 0x01,              //       LDA #$01
+                0x09, 0x32,              // $951D ORA #50
+                0x4c, 0x42, 0x95,        //       JMP $9542
+                0xa9, 0xa0,              // $9522 LDA #$A0
+                0x20, 0xaa, 0x95,        //       JSR $95AA
+                0x90, 0x23,              //       BCC $954C
+                0xa5, 0xd5,              //       LDA $D5
+                0x29, 0x3f,              //       AND #$3F
+                0xc9, 0x0d,              //       CMP #13
+                0x90, 0x04,              //       BCC $9535
+                0xc9, 0x12,              //       CMP #18
+                0x90, 0x17,              //       BCC $954C  ; already one of Hamlin's
+                0xa5, 0x16,              // $9535 LDA $16
+                0x45, 0x17,              //       EOR $17
+                0x4a, 0x4a, 0x4a, 0x4a,  //       LSR x4
+                0x29, 0x03,              //       AND #$03
+                0x18,                    //       CLC
+                0x69, 0x0d,              //       ADC #13  ; 13-16
+                0x85, 0xd6,              // $9542 STA $D6
+                0xa5, 0xd5,              //       LDA $D5
+                0x29, 0xc0,              //       AND #$C0
+                0x05, 0xd6,              //       ORA $D6
+                0x85, 0xd5,              //       STA $D5
+                0x68,                    // $954C PLA
+                0xa8,                    //       TAY
+                0xa5, 0xd5,              //       LDA $D5
+                0x60,                    //       RTS
+                0xa5, 0x31,              // $9551 LDA $31
+                0xc9, 0x01,              //       CMP #$01
+                0xd0, 0x0f,              //       BNE $9566
+                0xa5, 0xcf,              //       LDA $CF
+                0x29, 0x04,              //       AND #$04
+                0xd0, 0x17,              //       BNE $9574  ; aboard the ship is never on Rhone
+                0xa9, 0x98,              //       LDA #$98  ; on the world map: is the party on Rhone?
+                0x20, 0xaa, 0x95,        //       JSR $95AA
+                0xb0, 0x45,              //       BCS $95A9
+                0x90, 0x0e,              //       BCC $9574
+                0xa5, 0xd8,              // $9566 LDA $D8
+                0xc9, 0x38,              //       CMP #56
+                0xf0, 0x3d,              //       BEQ $95A9  ; Cave to Rhone
+                0xc9, 0x2d,              //       CMP #45
+                0x90, 0x04,              //       BCC $9574
+                0xc9, 0x36,              //       CMP #54
+                0x90, 0x35,              //       BCC $95A9  ; Cave to Rhone and Hargon's Castle
+                0xa2, 0x00,              // $9574 LDX #$00
+                0xa0, 0x01,              //       LDY #$01  ; the first miniboss group gets 1, any others 0
+                0xbd, 0x63, 0x06,        // $9578 LDA $0663,X
+                0xc9, 0x4e,              //       CMP #78
+                0x90, 0x21,              //       BCC $95A0
+                0xc9, 0xff,              //       CMP #$FF
+                0xf0, 0x1d,              //       BEQ $95A0  ; no group
+                0xa9, (byte)(opt.NoMinibosses ? 1 : 0), //       LDA #b
+                0xf0, 0x13,              //       BEQ $959A
+                0x8a,                    //       TXA  ; flag b: any regular monster from Rhone's list, 62-77, rolled for each group
+                0x48,                    //       PHA
+                0x20, 0xab, 0xc3,        //       JSR $C3AB  ; the game's random numbers
+                0x68,                    //       PLA
+                0xaa,                    //       TAX
+                0xa5, 0x32,              //       LDA $32
+                0x29, 0x0f,              //       AND #$0F
+                0x18,                    //       CLC
+                0x69, 0x3e,              //       ADC #62
+                0x9d, 0x63, 0x06,        //       STA $0663,X
+                0xd0, 0x06,              //       BNE $95A0
+                0x98,                    // $959A TYA
+                0x9d, 0x6c, 0x06,        //       STA $066C,X
+                0xa0, 0x00,              //       LDY #$00
+                0x8a,                    // $95A0 TXA
+                0x18,                    //       CLC
+                0x69, 0x0b,              //       ADC #11
+                0xaa,                    //       TAX
+                0xe0, 0x2c,              //       CPX #44
+                0xd0, 0xcf,              //       BNE $9578
+                0x60,                    // $95A9 RTS
+                0x85, 0xd7,              // $95AA STA $D7  ; carry = the bit of the party's 2x2 cell; A = high byte of the list
+                0xa5, 0x17,              //       LDA $17
+                0x4a, 0x4a, 0x4a, 0x4a, 0x4a, //       LSR x5
+                0x05, 0xd7,              //       ORA $D7
+                0x85, 0xd7,              //       STA $D7
+                0xa5, 0x17,              //       LDA $17
+                0x29, 0x1e,              //       AND #$1E
+                0x0a, 0x0a, 0x0a,        //       ASL x3
+                0x85, 0xd6,              //       STA $D6
+                0xa5, 0x16,              //       LDA $16
+                0x4a, 0x4a, 0x4a, 0x4a,  //       LSR x4
+                0x05, 0xd6,              //       ORA $D6
+                0x85, 0xd6,              //       STA $D6
+                0xa5, 0x16,              //       LDA $16
+                0x4a,                    //       LSR
+                0x29, 0x07,              //       AND #$07
+                0xaa,                    //       TAX
+                0xa0, 0x00,              //       LDY #$00
+                0xb1, 0xd6,              //       LDA ($D6),Y
+                0x4a,                    // $95D4 LSR
+                0xca,                    //       DEX
+                0x10, 0xfc,              //       BPL $95D4
+                0x60                     //       RTS
+            };
+
+            byte[] cells = new byte[4096];
+            markLand(cells, 0, landFrom(0xa2b3, 0xa2c8, 0xa301, 0xa307)); // castle, shrine, castle without its disguise, cave
+            if (largeMap)
+            {
+                // A few shore tiles aren't numbered as part of the continent, so everywhere Hamlin can walk to counts too.
+                bool[,] hamlin = landFrom(0xa298);
+                // Land numbered as Hamlin's can also be joined to Midenhall's continent.  That part keeps Midenhall's monsters.
+                bool[,] midenhall = landFrom(0xa28f);
+                for (int lnI = 0; lnI < 256; lnI++)
+                    for (int lnJ = 0; lnJ < 256; lnJ++)
+                        hamlin[lnI, lnJ] |= island[lnI, lnJ] == 1 && !midenhall[lnI, lnJ] && map[lnI, lnJ] != 0x04 && map[lnI, lnJ] != 0x05;
+                markLand(cells, 2048, hamlin);
+            }
+
+            bool free = romData[landSlot] == 0xff && romData[landSlot + 1] == 0xff;
+            for (int lnI = 0; lnI < zoneOld.Length; lnI++) free &= romData[zoneSite + lnI] == zoneOld[lnI];
+            for (int lnI = 0; lnI < groupOld.Length; lnI++) free &= romData[groupSite + lnI] == groupOld[lnI];
+            for (int lnI = 0; lnI < glue.Length; lnI++) free &= romData[landGlue + lnI] == 0xff;
+            for (int lnI = 0; lnI < code.Length; lnI++) free &= romData[landRoutine + lnI] == 0xff;
+            for (int lnI = 0; lnI < cells.Length; lnI++) free &= romData[landCells + lnI] == 0xff;
+            if (!free)
+            {
+                warnings.Add("The monster rules for Rhone couldn't be added to this ROM.");
+                return;
+            }
+
+            if (largeMap) Array.Copy(zoneNew, 0, romData, zoneSite, zoneNew.Length);
+            if (opt.MonsterZones) Array.Copy(groupNew, 0, romData, groupSite, groupNew.Length);
+            Array.Copy(glue, 0, romData, landGlue, glue.Length);
+            Array.Copy(code, 0, romData, landRoutine, code.Length);
+            Array.Copy(cells, 0, romData, landCells, cells.Length);
+            romData[landSlot] = 0x00;
+            romData[landSlot + 1] = 0x95;
+        }
+
+        /// <summary>Sets the bit of every 2x2 cell with any of this land in it.</summary>
+        private static void markLand(byte[] cells, int start, bool[,] land)
+        {
+            for (int lnI = 0; lnI < 256; lnI++)
+                for (int lnJ = 0; lnJ < 256; lnJ++)
+                    if (land[lnI, lnJ])
+                        cells[start + lnI / 2 * 16 + lnJ / 16] |= (byte)(1 << (lnJ / 2 % 8));
+        }
+
+        /// <summary>
+        /// Everywhere the party can walk to from these places (entrance records), read from the finished world map in the ROM,
+        /// so it works for the original map too.
+        /// </summary>
+        private bool[,] landFrom(params int[] places)
+        {
+            byte[,] world = new byte[256, 256];
+            for (int lnI = 0; lnI < 256; lnI++)
+            {
+                int row = romData[0xdda5 + lnI * 2] + 256 * romData[0xdda6 + lnI * 2] + 0x4010;
+                for (int lnJ = 0; lnJ < 256; row++)
+                {
+                    int run = romData[row] >= 0x20 ? (romData[row] & 0x1f) + 1 : 1;
+                    byte tile = (byte)(romData[row] >= 0x20 ? romData[row] >> 5 : romData[row]);
+                    for (; run > 0 && lnJ < 256; run--) world[lnI, lnJ++] = tile;
+                }
+            }
+
+            bool[,] land = new bool[256, 256];
+            var toVisit = new Queue<int>();
+            foreach (int place in places)
+                toVisit.Enqueue(romData[place + 1] * 256 + romData[place]);
+            while (toVisit.Count > 0)
+            {
+                int spot = toVisit.Dequeue();
+                int y = spot / 256, x = spot % 256;
+                if (land[y, x] || world[y, x] == 0x04 || world[y, x] == 0x05 || world[y, x] == 0x13) continue;
+                land[y, x] = true;
+                toVisit.Enqueue(y * 256 + (x + 1) % 256);
+                toVisit.Enqueue(y * 256 + (x + 255) % 256);
+                toVisit.Enqueue((y + 1) % 256 * 256 + x);
+                toVisit.Enqueue((y + 255) % 256 * 256 + x);
+            }
+            return land;
+        }
+
         private void randomizeMonsterZones(Random r1)
         {
             byte[] monsterSize = { 8, 5, 5, 7, 5, 8, 5, 7, 5, 4, 5, 4, 5, 7, 4,
@@ -3986,7 +4214,7 @@ namespace DW2Randomizer.Core
                     }
                     else if (lnI == 42 || lnI == 43 || lnI == 44 || lnI == 54 || lnI == 55) // Sea cave.  No special bout here.
                     {
-                        romData[byteToUse + lnJ] = (byte)((r1.Next() % 37) + 42);
+                        romData[byteToUse + lnJ] = (byte)monsterOutsideRhone(r1.Next(), 37, 42);
                     }
                     else if (lnI == 45 || lnI == 46 || lnI == 47 || lnI == 48 || lnI == 49 || lnI == 56) // Rhone cave.  Introduce Atlas chance.
                     {
@@ -4002,7 +4230,7 @@ namespace DW2Randomizer.Core
                     }
                     else // Finally, a 80% chance.  Also introduce a 50% chance of the 19 "special bouts".
                     {
-                        romData[byteToUse + lnJ] = (byte)((r1.Next() % 78) + 1);
+                        romData[byteToUse + lnJ] = (byte)monsterOutsideRhone(r1.Next(), 78, 1);
                     }
                 }
 
@@ -4040,11 +4268,14 @@ namespace DW2Randomizer.Core
                 int boss1 = (lnI >= 8 ? 78 + (lnI - 8) : ((r1.Next() % 77) + 1));
                 boss1 = (lnI == 0 ? (r1.Next() % 40) + 1 : boss1);
                 int quantity1 = (boss1 >= 80 ? 1 : (r1.Next() % monsterSize[boss1]) + 1);
-                int boss2 = (lnI == 0 ? (r1.Next() % 40) + 1 : (r1.Next() % 78) + 1);
+                // Fights 0-7 are outside Rhone, 8-11 in Hargon's Castle.
+                int boss2 = (lnI == 0 ? (r1.Next() % 40) + 1 : lnI < 8 ? monsterOutsideRhone(r1.Next(), 78, 1) : (r1.Next() % 78) + 1);
                 romData[byteToUse + 0] = (byte)boss1;
                 romData[byteToUse + 1] = (byte)quantity1;
                 romData[byteToUse + 2] = (byte)boss2;
                 romData[byteToUse + 3] = 8; // It's too many monsters, but the width of the screen will trim the rest of the monsters off.
+                if (lnI < 8 && boss2 == Atlas)
+                    romData[byteToUse + 3] = 1;
             }
         }
 

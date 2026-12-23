@@ -29,6 +29,7 @@ namespace DW2Randomizer.Web
         public const string EquipEffects = "Randomizes which spell or effect an item has when used in battle.";
         public const string MonsterStats = "Randomizes monster HP, attack, defense, agility and evasion.";
         public const string MonsterZones = "Randomizes which monsters appear where. The early areas keep weaker monsters.";
+        public const string NoMinibosses = "Atlas never appears outside Rhone. When this is off, he can still show up in later areas, but only one at a time. Only works with MONSTER ZONES (Z).";
         public const string SpellLearning = "Randomizes which spells the Prince of Cannock and Princess of Moonbrooke learn, and at what level.";
         public const string SpellStrengths = "Randomizes how strong each spell is and what it costs in MP.";
         public const string HeroStats = "Randomizes the heroes' starting stats and how they grow each level.";

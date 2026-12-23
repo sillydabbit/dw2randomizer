@@ -17,6 +17,7 @@ Seeds without a map flag are unchanged from 2.10.6a. Seeds with one are not: 2.1
 - Randomize XP/GP gains.
 - Randomize equipment powers, as well as who can equip those items.
 - Randomize monster stats and zones.
+- Outside Rhone, Atlas only ever shows up one at a time. The `b` flag keeps him out of those areas completely.
 - Randomize spell learning and spell powers.  (i.e. Firebal could hit all enemies for 80 damage each)
 - Randomize hero statistics
 - Randomize stores and treasures (but certain items are guaranteed to be found before they are required)

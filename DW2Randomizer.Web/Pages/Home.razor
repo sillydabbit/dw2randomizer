@@ -148,6 +148,7 @@
                         <Toggle Label="EQUIP EFFECTS" Flag="E" Help="@Help.EquipEffects" @bind-Value="opt.EquipEffects" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER STATS" Flag="M" Help="@Help.MonsterStats" @bind-Value="opt.MonsterStats" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER ZONES" Flag="Z" Help="@Help.MonsterZones" @bind-Value="opt.MonsterZones" @bind-Value:after="Sync" />
+                        <Toggle Label="NO MINIBOSSES OUTSIDE RHONE" Flag="b" Help="@Help.NoMinibosses" @bind-Value="opt.NoMinibosses" @bind-Value:after="Sync" />
                     </div>
                     <div>
                         <Toggle Label="SPELL LEARNING" Flag="L" Help="@Help.SpellLearning" @bind-Value="opt.SpellLearning" @bind-Value:after="Sync" />
@@ -424,6 +425,7 @@
         if (opt.XPRandomize) parts.Add("XP");
         if (opt.GPRandomize) parts.Add("GOLD");
         if (parts.Count > 0) yield return "RANDOM MONSTER " + string.Join(", ", parts);
+        if (opt.MonsterZones && opt.NoMinibosses) yield return "NO MINIBOSSES OUTSIDE RHONE";
         parts.Clear();
         if (opt.Equipment) parts.Add("POWER");
         if (opt.WhoCanEquip) parts.Add("WHO CAN EQUIP");
