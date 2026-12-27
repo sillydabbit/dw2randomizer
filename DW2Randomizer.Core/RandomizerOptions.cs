@@ -23,6 +23,8 @@ namespace DW2Randomizer.Core
         public bool ReplaceSearchSpots;
         /// <summary>Shops always sell the Water Flying Clothes, Falcon Sword and Shield of Strength (flag c). Only matters with HeroStores.</summary>
         public bool GuaranteedGear;
+        /// <summary>Chests and search spots with the Armor of Gaia, Thunder Sword or Erdrick gear refill even if someone carries the item (flag k).</summary>
+        public bool RefillRareGear;
         public bool SpellLearning;
         public bool SpellStrengths;
         public bool HeroStats;
@@ -77,6 +79,7 @@ namespace DW2Randomizer.Core
             o.NoMinibosses = flags.Contains("b");
             o.ReplaceSearchSpots = flags.Contains("s");
             o.GuaranteedGear = flags.Contains("c");
+            o.RefillRareGear = flags.Contains("k");
 
             if (flags.Contains("r1")) o.Intensity = 1;
             if (flags.Contains("r2")) o.Intensity = 2;
@@ -119,6 +122,7 @@ namespace DW2Randomizer.Core
             if (NoMinibosses) flags += "b";
             if (ReplaceSearchSpots) flags += "s";
             if (GuaranteedGear) flags += "c";
+            if (RefillRareGear) flags += "k";
 
             flags += Intensity == 1 ? "r1" : Intensity == 2 ? "r2" : Intensity == 3 ? "r3" : "r4";
             flags += GPReq == "75%" ? "g1" : GPReq == "50%" ? "g2" : GPReq == "33%" ? "g3" : "";

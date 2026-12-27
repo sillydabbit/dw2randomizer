@@ -76,6 +76,7 @@
 			this.chkNoMinibosses = new System.Windows.Forms.CheckBox();
 			this.chkReplaceSearchSpots = new System.Windows.Forms.CheckBox();
 			this.chkGuaranteedGear = new System.Windows.Forms.CheckBox();
+			this.chkRefillRareGear = new System.Windows.Forms.CheckBox();
 			this.chkSmallMap = new System.Windows.Forms.CheckBox();
 			this.chkTreasures = new System.Windows.Forms.CheckBox();
 			this.chkSpellStrengths = new System.Windows.Forms.CheckBox();
@@ -562,6 +563,7 @@
 			this.tabPage2.Controls.Add(this.chkNoMinibosses);
 			this.tabPage2.Controls.Add(this.chkReplaceSearchSpots);
 			this.tabPage2.Controls.Add(this.chkGuaranteedGear);
+			this.tabPage2.Controls.Add(this.chkRefillRareGear);
 			this.tabPage2.Controls.Add(this.chkSmallMap);
 			this.tabPage2.Controls.Add(this.chkTreasures);
 			this.tabPage2.Controls.Add(this.chkSpellStrengths);
@@ -625,6 +627,17 @@
 			this.chkGuaranteedGear.Text = "Guaranteed Gear (c)";
 			this.chkGuaranteedGear.UseVisualStyleBackColor = true;
 			this.chkGuaranteedGear.CheckedChanged += new System.EventHandler(this.determineFlags);
+			// 
+			// chkRefillRareGear
+			// 
+			this.chkRefillRareGear.AutoSize = true;
+			this.chkRefillRareGear.Location = new System.Drawing.Point(235, 172);
+			this.chkRefillRareGear.Name = "chkRefillRareGear";
+			this.chkRefillRareGear.Size = new System.Drawing.Size(130, 17);
+			this.chkRefillRareGear.TabIndex = 17;
+			this.chkRefillRareGear.Text = "Rare Gear Refills (k)";
+			this.chkRefillRareGear.UseVisualStyleBackColor = true;
+			this.chkRefillRareGear.CheckedChanged += new System.EventHandler(this.determineFlags);
 			// 
 			// chkMonsterPatterns
 			// 
@@ -979,6 +992,7 @@
         private System.Windows.Forms.CheckBox chkNoMinibosses;
         private System.Windows.Forms.CheckBox chkReplaceSearchSpots;
         private System.Windows.Forms.CheckBox chkGuaranteedGear;
+        private System.Windows.Forms.CheckBox chkRefillRareGear;
     }
 }
 

@@ -232,6 +232,7 @@ namespace DW2Randomizer.Core
             setHatStrength();
             setFieldHatStrength();
             setMenuWrap();
+            refillRareGear();
             skipPrologue();
             reviveAllCharsOnCOD();
             boardOnlyVisibleShips();
@@ -5696,6 +5697,19 @@ namespace DW2Randomizer.Core
                                  0xea, 0xea, 0xea };
             for (int lnI = 0; lnI < shipCheck.Length; lnI++)
                 romData[0x3d481 + lnI] = shipCheck[lnI];
+        }
+
+        /// <summary>
+        /// A chest is empty if its item is on the list at 0x19f36 and someone already carries one. Takes the Shield of
+        /// Erdrick, Armor of Gaia, Thunder Sword, Sword of Erdrick and Armor of Erdrick off that list. Data only.
+        /// </summary>
+        private void refillRareGear()
+        {
+            if (!opt.RefillRareGear) return;
+            byte[] rareGear = { 0x20, 0x1a, 0x10, 0x0f, 0x1b };
+            for (int lnI = 0; lnI < 18; lnI++)
+                if (Array.IndexOf(rareGear, romData[0x19f36 + lnI]) >= 0)
+                    romData[0x19f36 + lnI] = 0x00; // never matches: an empty chest is handled before the list is read
         }
 
         private void reviveAllCharsOnCOD()

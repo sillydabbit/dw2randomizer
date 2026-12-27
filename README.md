@@ -23,6 +23,7 @@ Every seed has a new checksum in 2.12.0, so racers all need to be on the same ve
 - Randomize hero statistics
 - Randomize shops and treasures (but certain items are guaranteed to be found before they are required)
 - Guaranteed Gear (`c`): with randomized shops, Water Flying Clothes, the Falcon Sword and the Shield of Strength are always for sale somewhere.
+- Rare Gear Refills (`k`): chests and search spots with the Armor of Gaia, Thunder Sword or Erdrick's sword, armor or shield refill when you come back, even if you already carry one.
 - Four Levels Of Randomization (with an option to not randomize at all)
 - Pick any seed from 0 to 2,147,483,647 (over 2 billion), so racers can play the same seed.
 - Super speedy battles!

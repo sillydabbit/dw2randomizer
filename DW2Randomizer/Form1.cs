@@ -20,6 +20,7 @@ namespace DW2Randomizer
             var optionTips = new ToolTip(components) { AutoPopDelay = 10000 };
             optionTips.SetToolTip(chkReplaceSearchSpots, "Makes the large map's three search spots easy to find: each one is\nringed off, with a bridge leading in.\nThis matches the behavior of small map search spots.");
             optionTips.SetToolTip(chkGuaranteedGear, "Water Flying Clothes, the Falcon Sword and the Shield of Strength are\nalways for sale somewhere.\nOnly works with Randomize Shops (C).");
+            optionTips.SetToolTip(chkRefillRareGear, "Chests and search spots with the Armor of Gaia, Thunder Sword or\nErdrick's sword, armor or shield refill, even if you carry one.");
             optionTips.SetToolTip(chkNoMinibosses, "No minibosses in random battles outside Rhone. When this is off, Atlas\ncan show up in later areas.\nOnly works with Randomize Monster Zones (Z).");
         }
 
@@ -168,6 +169,7 @@ namespace DW2Randomizer
                 NoMinibosses = chkNoMinibosses.Checked,
                 ReplaceSearchSpots = chkReplaceSearchSpots.Checked,
                 GuaranteedGear = chkGuaranteedGear.Checked,
+                RefillRareGear = chkRefillRareGear.Checked,
                 AllDogs = chkAllDogs.Checked,
                 Intensity = radSlightIntensity.Checked ? 1 : radModerateIntensity.Checked ? 2 : radHeavyIntensity.Checked ? 3 : 4,
                 GPReq = (string)cboGPReq.SelectedItem,
@@ -350,6 +352,7 @@ namespace DW2Randomizer
             chkNoMinibosses.Checked = (txtFlags.Text.Contains("b"));
             chkReplaceSearchSpots.Checked = (txtFlags.Text.Contains("s"));
             chkGuaranteedGear.Checked = (txtFlags.Text.Contains("c"));
+            chkRefillRareGear.Checked = (txtFlags.Text.Contains("k"));
 
             if (txtFlags.Text.Contains("r1")) radSlightIntensity.Checked = true;
             if (txtFlags.Text.Contains("r2")) radModerateIntensity.Checked = true;
@@ -418,6 +421,8 @@ namespace DW2Randomizer
                 flags += "s";
             if (chkGuaranteedGear.Checked)
                 flags += "c";
+            if (chkRefillRareGear.Checked)
+                flags += "k";
 
             flags += (radSlightIntensity.Checked ? "r1" : radModerateIntensity.Checked ? "r2" : radHeavyIntensity.Checked ? "r3" : "r4");
             flags += ((string)cboGPReq.SelectedItem == "75%" ? "g1" : (string)cboGPReq.SelectedItem == "50%" ? "g2" : (string)cboGPReq.SelectedItem == "33%" ? "g3" : "");

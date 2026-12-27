@@ -158,6 +158,7 @@
                         <Toggle Label="SHOPS" Flag="C" Help="@Help.Stores" @bind-Value="opt.HeroStores" @bind-Value:after="Sync" />
                         <Toggle Label="GUARANTEED GEAR" Flag="c" Help="@Help.GuaranteedGear" @bind-Value="opt.GuaranteedGear" @bind-Value:after="Sync" />
                         <Toggle Label="TREASURES" Flag="T" Help="@Help.Treasures" @bind-Value="opt.Treasures" @bind-Value:after="Sync" />
+                        <Toggle Label="RARE GEAR REFILLS" Flag="k" Help="@Help.RefillRareGear" @bind-Value="opt.RefillRareGear" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER RESISTS" Flag="V" Help="@Help.Resists" @bind-Value="opt.MonsterResists" @bind-Value:after="Sync" />
                         <Toggle Label="MONSTER PATTERNS" Flag="Y" Help="@Help.Patterns" @bind-Value="opt.MonsterPatterns" @bind-Value:after="Sync" />
                     </div>
@@ -453,6 +454,7 @@
         Line(settings, "", (opt.MonsterZones && opt.NoMinibosses, "MINIBOSSES ONLY IN RHONE"));
         Line(settings, "", (opt.Map && !opt.SmallMap && opt.ReplaceSearchSpots, "SEARCH SPOTS ON LAND"));
         Line(settings, "", (opt.HeroStores && opt.GuaranteedGear, "GUARANTEED SHOP GEAR"));
+        Line(settings, "", (opt.RefillRareGear, "RARE GEAR REFILLS"));
         settings.Lines.Add(opt.HatStrength == "Off" ? "NO HAT EFFECT IN BATTLE" : "HAT CUTS BATTLE MP " + opt.HatStrength);
         Line(settings, "HAT CUTS FIELD MP ", (opt.FieldHatStrength != "Off", opt.FieldHatStrength));
         Line(settings, "FASTER ", (opt.SpeedHacks, "BATTLES"), (opt.Experimental, "TEXT"));

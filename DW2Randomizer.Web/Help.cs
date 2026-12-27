@@ -37,6 +37,7 @@ namespace DW2Randomizer.Web
         public const string Stores = "Randomizes what each shop sells.";
         public const string GuaranteedGear = "Water Flying Clothes, the Falcon Sword and the Shield of Strength are always for sale somewhere. Only works with SHOPS (C).";
         public const string Treasures = "Randomizes chests and hidden items. Key items always show up before you need them.";
+        public const string RefillRareGear = "Chests and search spots with the Armor of Gaia, Thunder Sword or Erdrick's sword, armor or shield refill, even if you carry one.";
         public const string Resists = "Randomizes which spells each monster resists.";
         public const string Patterns = "Randomizes the attacks and spells monsters use in battle.";
 
