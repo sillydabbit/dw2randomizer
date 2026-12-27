@@ -5402,6 +5402,35 @@ namespace DW2Randomizer.Core
             // byte[] inns = { 4, 6, 8, 12, 20, 2, 25, 30, 40, 30 };
             for (int lnI = 0; lnI < 9; lnI++)
                 romData[0x19f90 + lnI] = (byte)((r1.Next() % 20) + 1);
+
+            if (opt.GuaranteedGear)
+                sellGuaranteedGear();
+        }
+
+        /// <summary>
+        /// Puts the Falcon Sword, Water Flying Clothes and Shield of Strength in a weapon shop if none sells them.
+        /// Uses its own random numbers, so the rest of the seed comes out the same with or without it.
+        /// </summary>
+        private void sellGuaranteedGear()
+        {
+            const int weaponShops = 0x19f9a, shopCount = 8, shopSize = 6;
+            byte[] gear = { 0x09, 0x13, 0x1d };
+            var random = new Random(unchecked(int.Parse(opt.Seed) * 1103515245 + 12345) & 0x7fffffff);
+
+            foreach (byte item in gear)
+            {
+                if (Array.IndexOf(romData, item, weaponShops, shopCount * shopSize) >= 0) continue;
+
+                // Fill an empty spot if the shop has one (they are always last), otherwise replace something else.
+                int shop = weaponShops + random.Next(shopCount) * shopSize;
+                int slot = Array.IndexOf(romData, (byte)0, shop, shopSize);
+                while (slot < 0)
+                {
+                    int pick = shop + random.Next(shopSize);
+                    if (Array.IndexOf(gear, romData[pick]) < 0) slot = pick;
+                }
+                romData[slot] = item;
+            }
         }
 
         private void randomizeStats(Random r1)

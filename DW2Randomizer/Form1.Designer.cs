@@ -75,6 +75,7 @@
 			this.chkMonsterPatterns = new System.Windows.Forms.CheckBox();
 			this.chkNoMinibosses = new System.Windows.Forms.CheckBox();
 			this.chkReplaceSearchSpots = new System.Windows.Forms.CheckBox();
+			this.chkGuaranteedGear = new System.Windows.Forms.CheckBox();
 			this.chkSmallMap = new System.Windows.Forms.CheckBox();
 			this.chkTreasures = new System.Windows.Forms.CheckBox();
 			this.chkSpellStrengths = new System.Windows.Forms.CheckBox();
@@ -276,7 +277,7 @@
 			this.tabAll.Location = new System.Drawing.Point(12, 245);
 			this.tabAll.Name = "tabAll";
 			this.tabAll.SelectedIndex = 0;
-			this.tabAll.Size = new System.Drawing.Size(507, 197);
+			this.tabAll.Size = new System.Drawing.Size(507, 218);
 			this.tabAll.TabIndex = 26;
 			// 
 			// adjustments
@@ -306,7 +307,7 @@
 			this.adjustments.Location = new System.Drawing.Point(4, 22);
 			this.adjustments.Name = "adjustments";
 			this.adjustments.Padding = new System.Windows.Forms.Padding(3);
-			this.adjustments.Size = new System.Drawing.Size(499, 171);
+			this.adjustments.Size = new System.Drawing.Size(499, 192);
 			this.adjustments.TabIndex = 0;
 			this.adjustments.Text = "Adjustments";
 			this.adjustments.UseVisualStyleBackColor = true;
@@ -560,6 +561,7 @@
 			this.tabPage2.Controls.Add(this.chkMonsterPatterns);
 			this.tabPage2.Controls.Add(this.chkNoMinibosses);
 			this.tabPage2.Controls.Add(this.chkReplaceSearchSpots);
+			this.tabPage2.Controls.Add(this.chkGuaranteedGear);
 			this.tabPage2.Controls.Add(this.chkSmallMap);
 			this.tabPage2.Controls.Add(this.chkTreasures);
 			this.tabPage2.Controls.Add(this.chkSpellStrengths);
@@ -575,7 +577,7 @@
 			this.tabPage2.Location = new System.Drawing.Point(4, 22);
 			this.tabPage2.Name = "tabPage2";
 			this.tabPage2.Padding = new System.Windows.Forms.Padding(3);
-			this.tabPage2.Size = new System.Drawing.Size(499, 171);
+			this.tabPage2.Size = new System.Drawing.Size(499, 192);
 			this.tabPage2.TabIndex = 1;
 			this.tabPage2.Text = "Randomization";
 			this.tabPage2.UseVisualStyleBackColor = true;
@@ -612,6 +614,17 @@
 			this.chkReplaceSearchSpots.Text = "Easy Search Spots (s)";
 			this.chkReplaceSearchSpots.UseVisualStyleBackColor = true;
 			this.chkReplaceSearchSpots.CheckedChanged += new System.EventHandler(this.determineFlags);
+			// 
+			// chkGuaranteedGear
+			// 
+			this.chkGuaranteedGear.AutoSize = true;
+			this.chkGuaranteedGear.Location = new System.Drawing.Point(6, 172);
+			this.chkGuaranteedGear.Name = "chkGuaranteedGear";
+			this.chkGuaranteedGear.Size = new System.Drawing.Size(130, 17);
+			this.chkGuaranteedGear.TabIndex = 16;
+			this.chkGuaranteedGear.Text = "Guaranteed Gear (c)";
+			this.chkGuaranteedGear.UseVisualStyleBackColor = true;
+			this.chkGuaranteedGear.CheckedChanged += new System.EventHandler(this.determineFlags);
 			// 
 			// chkMonsterPatterns
 			// 
@@ -762,7 +775,7 @@
 			this.tabPage1.Controls.Add(this.btnUltraRando);
 			this.tabPage1.Location = new System.Drawing.Point(4, 22);
 			this.tabPage1.Name = "tabPage1";
-			this.tabPage1.Size = new System.Drawing.Size(499, 171);
+			this.tabPage1.Size = new System.Drawing.Size(499, 192);
 			this.tabPage1.TabIndex = 2;
 			this.tabPage1.Text = "Shortcuts";
 			this.tabPage1.UseVisualStyleBackColor = true;
@@ -798,7 +811,7 @@
 			// lblIntensityDesc
 			// 
 			this.lblIntensityDesc.AutoSize = true;
-			this.lblIntensityDesc.Location = new System.Drawing.Point(15, 465);
+			this.lblIntensityDesc.Location = new System.Drawing.Point(15, 486);
 			this.lblIntensityDesc.Name = "lblIntensityDesc";
 			this.lblIntensityDesc.Size = new System.Drawing.Size(0, 13);
 			this.lblIntensityDesc.TabIndex = 28;
@@ -852,7 +865,7 @@
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-			this.ClientSize = new System.Drawing.Size(546, 498);
+			this.ClientSize = new System.Drawing.Size(546, 519);
 			this.Controls.Add(this.btnCopyChecksum);
 			this.Controls.Add(this.lblNewChecksum);
 			this.Controls.Add(this.label14);
@@ -965,6 +978,7 @@
         private System.Windows.Forms.CheckBox chkMonsterPatterns;
         private System.Windows.Forms.CheckBox chkNoMinibosses;
         private System.Windows.Forms.CheckBox chkReplaceSearchSpots;
+        private System.Windows.Forms.CheckBox chkGuaranteedGear;
     }
 }
 

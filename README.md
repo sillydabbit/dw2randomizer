@@ -22,6 +22,7 @@ Every seed has a new checksum in 2.12.0, so racers all need to be on the same ve
 - Randomize spell learning and spell powers.  (i.e. Firebal could hit all enemies for 80 damage each)
 - Randomize hero statistics
 - Randomize shops and treasures (but certain items are guaranteed to be found before they are required)
+- Guaranteed Gear (`c`): with randomized shops, Water Flying Clothes, the Falcon Sword and the Shield of Strength are always for sale somewhere.
 - Four Levels Of Randomization (with an option to not randomize at all)
 - Pick any seed from 0 to 2,147,483,647 (over 2 billion), so racers can play the same seed.
 - Super speedy battles!
