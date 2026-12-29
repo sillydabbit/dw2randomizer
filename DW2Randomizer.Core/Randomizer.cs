@@ -233,6 +233,7 @@ namespace DW2Randomizer.Core
             setFieldHatStrength();
             setMenuWrap();
             refillRareGear();
+            setBonkSound();
             skipPrologue();
             reviveAllCharsOnCOD();
             boardOnlyVisibleShips();
@@ -5710,6 +5711,46 @@ namespace DW2Randomizer.Core
             for (int lnI = 0; lnI < 18; lnI++)
                 if (Array.IndexOf(rareGear, romData[0x19f36 + lnI]) >= 0)
                     romData[0x19f36 + lnI] = 0x00; // never matches: an empty chest is handled before the list is read
+        }
+
+        /// <summary>
+        /// Plays a low bump each time a step is blocked, by land, water or a person: every 16 frames while a direction is held,
+        /// as in Dragon Warrior 1. The sound ($8E) is already in the game; it's made louder here.
+        /// Every blocked step ends at $D414, which puts the hero's target tile back; that part moves to bank 7 with the sound.
+        /// </summary>
+        private void setBonkSound()
+        {
+            if (!opt.BonkSound) return;
+
+            const int site = 0x3d424;     // $D414
+            const int routine = 0x1d310;  // bank 7 $9300
+            const int envelope = 0xdc1e;  // bank 3 $9C0E: which volume curve the sound uses
+            byte[] old = { 0xa5, 0x16, 0x85, 0x28, 0xa5, 0x17, 0x85, 0x29 }; // LDA $16 / STA $28 / LDA $17 / STA $29
+            byte[] hook = {
+                0xa9, 0x07,           // $D414          LDA #$07       bank 7; the routine puts bank 2 back
+                0x20, 0xd5, 0xc3,     // $D416          JSR $C3D5
+                0x20, 0x00, 0x93 };   // $D419          JSR $9300
+            byte[] code = {
+                0xa9, 0x8e,           // $9300          LDA #$8E
+                0x20, 0x61, 0xc5,     // $9302          JSR $C561      play it
+                0xa5, 0x16,           // $9305          LDA $16        what the hook replaced
+                0x85, 0x28,           // $9307          STA $28
+                0xa5, 0x17,           // $9309          LDA $17
+                0x85, 0x29,           // $930B          STA $29
+                0xa9, 0x02,           // $930D          LDA #$02
+                0x4c, 0xd5, 0xc3 };   // $930F          JMP $C3D5
+
+            bool matches = romData[envelope] == 0xe2;
+            for (int i = 0; i < old.Length; i++) matches &= romData[site + i] == old[i];
+            for (int i = 0; i < code.Length; i++) matches &= romData[routine + i] == 0xff;
+            if (!matches)
+            {
+                warnings.Add("The bonk sound option couldn't be applied to this ROM.");
+                return;
+            }
+            Array.Copy(hook, 0, romData, site, hook.Length);
+            Array.Copy(code, 0, romData, routine, code.Length);
+            romData[envelope] = 0xeb;     // volume 15, 14, 12 instead of 10, 12, 13; same tone
         }
 
         private void reviveAllCharsOnCOD()

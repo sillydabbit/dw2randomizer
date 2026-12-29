@@ -35,6 +35,8 @@ namespace DW2Randomizer.Core
         public bool SpeedWaitMusic;
         /// <summary>Menu cursors wrap from the last row to the first and back (flag w).</summary>
         public bool MenuWrap;
+        /// <summary>Plays a bump when a step is blocked (flag n).</summary>
+        public bool BonkSound;
         public bool MonsterResists;
         public bool MonsterPatterns;
         public bool AllDogs;
@@ -80,6 +82,7 @@ namespace DW2Randomizer.Core
             o.ReplaceSearchSpots = flags.Contains("s");
             o.GuaranteedGear = flags.Contains("c");
             o.RefillRareGear = flags.Contains("k");
+            o.BonkSound = flags.Contains("n");
 
             if (flags.Contains("r1")) o.Intensity = 1;
             if (flags.Contains("r2")) o.Intensity = 2;
@@ -123,6 +126,7 @@ namespace DW2Randomizer.Core
             if (ReplaceSearchSpots) flags += "s";
             if (GuaranteedGear) flags += "c";
             if (RefillRareGear) flags += "k";
+            if (BonkSound) flags += "n";
 
             flags += Intensity == 1 ? "r1" : Intensity == 2 ? "r2" : Intensity == 3 ? "r3" : "r4";
             flags += GPReq == "75%" ? "g1" : GPReq == "50%" ? "g2" : GPReq == "33%" ? "g3" : "";

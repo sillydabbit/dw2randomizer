@@ -20,6 +20,7 @@ namespace DW2Randomizer.Web
         public const string SpeedHacks = "Battles move faster: shorter flashes and shaking, quicker turns, and nearly instant running away.";
         public const string TextSpeed = "Messages print faster.";
         public const string WaitMusic = "Shortens the fades and the inn, revival and victory jingles.";
+        public const string BonkSound = "Plays a bump when you walk into something.";
         public const string Dogs = "Every townsperson becomes a dog. Just for fun; not part of the flags.";
 
         public const string Map = "Builds a brand-new world: continents, towns, castles, caves and shrines all move.";

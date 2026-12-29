@@ -133,6 +133,7 @@
                         <Toggle Label="TEXT SPEED HACK" Flag="a" Help="@Help.TextSpeed" @bind-Value="opt.Experimental" @bind-Value:after="Sync" />
                         <Toggle Label="SPEEDY WAIT MUSIC" Flag="m" Help="@Help.WaitMusic" @bind-Value="opt.SpeedWaitMusic" @bind-Value:after="Sync" />
                         <Toggle Label="MENU WRAP" Flag="w" Help="@Help.MenuWrap" @bind-Value="opt.MenuWrap" @bind-Value:after="Sync" />
+                        <Toggle Label="BONK SOUND" Flag="n" Help="@Help.BonkSound" @bind-Value="opt.BonkSound" @bind-Value:after="Sync" />
                         <Toggle Label="ALL NPCS ARE DOGS" Help="@Help.Dogs" @bind-Value="opt.AllDogs" @bind-Value:after="SaveSettings" />
                     </div>
                 </div>
@@ -460,6 +461,7 @@
         Line(settings, "FASTER ", (opt.SpeedHacks, "BATTLES"), (opt.Experimental, "TEXT"));
         Line(settings, "FASTER ", (opt.SpeedWaitMusic, "JINGLES"));
         Line(settings, "", (opt.MenuWrap, "MENU CURSORS WRAP"));
+        Line(settings, "", (opt.BonkSound, "BONK SOUND"));
         Line(settings, "", (opt.AllDogs, "EVERYONE IS A DOG"));
 
         return new[] { random, settings }.Where(c => c.Lines.Count > 0).ToList();

@@ -29,6 +29,7 @@ Every seed has a new checksum in 2.12.0, so racers all need to be on the same ve
 - Super speedy battles!
 - Mysterious Hat options: choose how much the hat cuts spell MP costs in battle and, separately, outside battle (Off, 25%, 50% or 75%; the original game is 25% in battle and Off outside).
 - Menu wrap: pressing up on the top choice of a menu jumps to the bottom one, and down on the bottom jumps to the top.
+- Bonk sound (`n`): plays a bump when you walk into something.
 - Prologue automatically skipped.  The game now starts, albeit a bit awkwardly, with the soldier limping into Midenhall's Throne Room.
 - All party members are revived with full HP and, with all three characters, MP on a party wipe(AKA ColdAsACod), regardless of save location. (this normally takes effect at the Rhone Shrine)
 

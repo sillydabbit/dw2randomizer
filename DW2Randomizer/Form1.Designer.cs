@@ -50,6 +50,7 @@
 			this.adjustments = new System.Windows.Forms.TabPage();
 			this.chkSpeedWaitMusic = new System.Windows.Forms.CheckBox();
 			this.chkMenuWrap = new System.Windows.Forms.CheckBox();
+			this.chkBonkSound = new System.Windows.Forms.CheckBox();
 			this.chkAllDogs = new System.Windows.Forms.CheckBox();
 			this.chkExperimental = new System.Windows.Forms.CheckBox();
 			this.chkSpeedHacks = new System.Windows.Forms.CheckBox();
@@ -285,6 +286,7 @@
 			// 
 			this.adjustments.Controls.Add(this.chkSpeedWaitMusic);
 			this.adjustments.Controls.Add(this.chkMenuWrap);
+			this.adjustments.Controls.Add(this.chkBonkSound);
 			this.adjustments.Controls.Add(this.chkAllDogs);
 			this.adjustments.Controls.Add(this.chkExperimental);
 			this.adjustments.Controls.Add(this.chkSpeedHacks);
@@ -334,6 +336,17 @@
 			this.chkMenuWrap.Text = "Menu wrap (w)";
 			this.chkMenuWrap.UseVisualStyleBackColor = true;
 			this.chkMenuWrap.CheckedChanged += new System.EventHandler(this.determineFlags);
+			// 
+			// chkBonkSound
+			// 
+			this.chkBonkSound.AutoSize = true;
+			this.chkBonkSound.Location = new System.Drawing.Point(247, 167);
+			this.chkBonkSound.Name = "chkBonkSound";
+			this.chkBonkSound.Size = new System.Drawing.Size(97, 17);
+			this.chkBonkSound.TabIndex = 39;
+			this.chkBonkSound.Text = "Bonk sound (n)";
+			this.chkBonkSound.UseVisualStyleBackColor = true;
+			this.chkBonkSound.CheckedChanged += new System.EventHandler(this.determineFlags);
 			// 
 			// chkAllDogs
 			// 
@@ -987,6 +1000,7 @@
         private System.Windows.Forms.CheckBox chkAllDogs;
         private System.Windows.Forms.CheckBox chkSpeedWaitMusic;
         private System.Windows.Forms.CheckBox chkMenuWrap;
+        private System.Windows.Forms.CheckBox chkBonkSound;
         private System.Windows.Forms.CheckBox chkMonsterResists;
         private System.Windows.Forms.CheckBox chkMonsterPatterns;
         private System.Windows.Forms.CheckBox chkNoMinibosses;
