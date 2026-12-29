@@ -5016,6 +5016,31 @@ namespace DW2Randomizer.Core
             return byteArray.Length;
         }
 
+        /// <summary>
+        /// Puts the Jailor's Key in an item shop if none sells it. It is never in a chest unless treasures are random,
+        /// so without this the game couldn't be finished. Shops show it as a blank line; it can be bought from any slot.
+        /// Uses its own random numbers, so nothing else in the seed changes.
+        /// </summary>
+        private void sellJailorsKey()
+        {
+            const int itemShops = 0x19fca, shopCount = 11, shopSize = 6;
+            const byte jailorsKey = 0x39;
+            if (Array.IndexOf(romData, jailorsKey, itemShops, shopCount * shopSize) >= 0) return;
+
+            // Use the first shop with an empty slot, starting from a random one, so nothing has to go.
+            int first = new Random(unchecked(int.Parse(opt.Seed) * 1103515245 + 54321) & 0x7fffffff).Next(shopCount);
+            for (int lnI = 0; lnI < shopCount; lnI++)
+            {
+                int shop = itemShops + (first + lnI) % shopCount * shopSize;
+                int slot = Array.IndexOf(romData, (byte)0, shop, shopSize);
+                if (slot < 0) continue;
+                romData[slot] = jailorsKey;
+                return;
+            }
+            // Every shop is full: replace the last item in one.
+            romData[itemShops + first * shopSize + shopSize - 1] = jailorsKey;
+        }
+
         private void randomizeTreasures(Random r1)
         {
             // Totally randomize treasures... but make sure key items exist before they are needed! (19e41-19f15, 19f1a-19f2a, 19c79, 19c84)
@@ -6490,6 +6515,8 @@ namespace DW2Randomizer.Core
                 randomizeStores(r1); // Must do before treasures.
             if (opt.Treasures)
                 randomizeTreasures(r1);
+            else if (opt.HeroStores)
+                sellJailorsKey(); // randomizeTreasures makes sure of the key itself.
         }
 
         private int ScaleValue(int value, double scale, double adjustment, Random r1)
