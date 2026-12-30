@@ -234,6 +234,7 @@ namespace DW2Randomizer.Core
             setMenuWrap();
             refillRareGear();
             setBonkSound();
+            removeFreeTickets();
             skipPrologue();
             reviveAllCharsOnCOD();
             boardOnlyVisibleShips();
@@ -5677,6 +5678,21 @@ namespace DW2Randomizer.Core
 
             romData[0x3c5b4] = 1; // Instead of 60, speeding up running away by a ton.
             romData[0x18a66] = 1; // Instead of 80, speeding up failure to equip something by a ton.
+        }
+
+        /// <summary>
+        /// Lottery Tickets no longer come free with a purchase or from monsters. Chests can still hold them and item shops can
+        /// still sell them. Uses no randomness, so nothing else in a seed moves.
+        /// </summary>
+        private void removeFreeTickets()
+        {
+            // Item shops give a free Lottery Ticket after about 1 in 6 purchases ($8471: CMP #$2B / BCS skip). Comparing with 0
+            // always skips it. The roll itself still happens, so the game's random numbers don't shift.
+            romData[0x18482] = 0x00;
+
+            // What each of the 82 monsters drops: item in the low 6 bits (0x33 = ticket), odds in the top 2. 0 = nothing.
+            for (int lnI = 0; lnI < 82; lnI++)
+                if ((romData[0x13f1e + lnI] & 0x3f) == 0x33) romData[0x13f1e + lnI] = 0;
         }
 
         private void skipPrologue()
